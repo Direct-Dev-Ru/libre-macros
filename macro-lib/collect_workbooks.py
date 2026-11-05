@@ -418,7 +418,7 @@ def _cw_get(name, default=None):
     return getattr(_cw_cfg, name, default)
 
 
-MACRO_VERSION = "3.10.800"
+MACRO_VERSION = "3.10.801"
 def get_user_scripts_path():
     ctx = uno.getComponentContext()
     path_sub = ctx.ServiceManager.createInstanceWithContext('com.sun.star.util.PathSubstitution', ctx)
@@ -17590,13 +17590,26 @@ def _merge_pp_context_expand_end_col(ctx, col_index):
     return ctx
 
 def _merge_pp_context_refresh(ctx):
-    """Перечитать end_col/end_row с листа (после изменения структуры столбцов/строк)."""
+    """Перечитать границы листа и применить настроенные для pipeline переопределения."""
     if ctx is None:
         return ctx
     sheet = ctx.get('sheet')
     header_row = ctx.get('header_row', 0)
     if sheet is None:
         return ctx
+    try:
+        import libre_macros_lib as _lm
+        bounds = _lm._lm_pp_resolve_boundary_state(
+            sheet, fallback_header_row=header_row
+        )
+        if bounds.get('active'):
+            ctx['header_row'] = bounds['header_row']
+            ctx['end_col'] = bounds['end_col']
+            ctx['end_row'] = bounds['end_row']
+            ctx['data_start'] = bounds['data_start']
+            return ctx
+    except Exception:
+        pass
     end_col, end_row = get_sheet_used_bounds(sheet)
     ctx['end_col'] = end_col
     ctx['end_row'] = end_row
@@ -25214,6 +25227,11 @@ def _merge_bind_postprocess_from_settings(doc, settings):
     Вызывается до merge_on_* и после reopen в xml_excel_ods.
     """
     _cw_cfg._MERGE_PP_PIPELINE_STEP_DONE = set()
+    try:
+        import libre_macros_lib as _lm
+        _lm._lm_pp_clear_boundary_overrides()
+    except Exception:
+        pass
     _cw_cfg._MERGE_PROCESSING_PIPELINE = (settings or {}).get('processing_pipeline')
     _cw_cfg._MERGE_XML_POSTPROCESS_PIPELINE = (settings or {}).get('xml_postprocess_pipeline') or []
     _cw_cfg._MERGE_SPLIT_SHEETS_DEFERRED = (settings or {}).get('split_sheets_deferred') or []

@@ -5,7 +5,7 @@ from __future__ import print_function
 
 Используется финальной обработкой (Только_значения) и постобработкой сводных (as_values).
 """
-MACRO_VERSION = "3.10.800"
+MACRO_VERSION = "3.10.801"
 import re
 import time
 
@@ -802,6 +802,23 @@ def _lm_final_apply_range_blocks( doc, sheets, data_ranges, header_row_ranges, f
                 )
                 if fresh_data is not None and fresh_hdr is not None:
                     data_rng, header_rng = fresh_data, fresh_hdr
+                try:
+                    bounds = lm._lm_pp_resolve_boundary_state(
+                        sheet, fallback_header_row=hdr0
+                    )
+                    if bounds.get("active"):
+                        header_row = max(0, int(bounds.get("header_row", hdr0)))
+                        end_col = max(0, int(bounds.get("end_col", 0)))
+                        data_start = max(0, int(bounds.get("data_start", header_row + 1)))
+                        data_end = max(data_start, int(bounds.get("end_row", data_start)))
+                        header_rng = sheet.getCellRangeByPosition(
+                            0, header_row, end_col, header_row
+                        )
+                        data_rng = sheet.getCellRangeByPosition(
+                            0, data_start, end_col, data_end
+                        )
+                except Exception:
+                    pass
             if require_data_range and (data_rng is None or header_rng is None):
                 if nm and nm not in skipped:
                     skipped.append(nm)
@@ -1015,6 +1032,7 @@ _LM_FINAL_RANGE_SPEC = (
     ("количество_значений", "value_count", "lm_pp_range_value_count"),
     ("удалить_дубликаты", "remove_duplicates", "lm_pp_range_remove_duplicates"),
     ("группировать_строки", "group_by_rows", "lm_pp_range_group_by_rows"),
+    ("обновить_границы", "update_bounds", "lm_pp_range_update_bounds", True, False),
 )
 
 for _spec in _LM_FINAL_RANGE_SPEC:

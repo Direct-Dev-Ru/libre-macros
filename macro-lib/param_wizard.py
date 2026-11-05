@@ -8,7 +8,7 @@ from __future__ import print_function, unicode_literals
 Назначение: диалог выбора параметра, подсказки, выпадающие списки и запись значений
 на лист параметров. Точка входа: set_merge_param().
 """
-MACRO_VERSION = "3.10.800"
+MACRO_VERSION = "3.10.801"
 import ast
 import glob
 import json
@@ -20965,18 +20965,18 @@ def _show_normalize_text_param_dialog(parent_dialog, initial_text, doc=None):
     _wizard_dlg_add_button(dm, 'DelBlockBtn', u'Удалить', m + 90, y2 + 32, 80, 16)
 
     fy = y2
-    _wizard_dlg_add_fixed(dm, 'ColsLbl', u'Столбцы:', rx, fy, lbl_w, 14)
+    _wizard_dlg_add_fixed(dm, 'ColsLbl', u'Столбцы для обработки операциями:', rx, fy, lbl_w, 14)
     _wizard_dlg_add_combo(dm, 'ColsCb', ctl_x, fy - 2, max(80, ctl_w - 52), 16)
     _wizard_dlg_add_button(dm, 'ColsDelLastBtn', u'×', ctl_x + max(80, ctl_w - 52) + 4, fy, 22, 14)
     _wizard_dlg_add_button(dm, 'ColsDelAllBtn', u'××', ctl_x + max(80, ctl_w - 52) + 28, fy, 22, 14)
     fy += row_h
-    _wizard_dlg_add_fixed(dm, 'OpTypeLbl', u'Операция:', rx, fy, lbl_w, 14)
+    _wizard_dlg_add_fixed(dm, 'OpTypeLbl', u'Операция над данными столбцов:', rx, fy, lbl_w, 14)
     _wizard_dlg_add_combo(dm, 'OpTypeCb', ctl_x, fy - 2, ctl_w, 16)
     fy += row_h
-    _wizard_dlg_add_fixed(dm, 'CaseModeLbl', u'Регистр:', rx, fy, lbl_w, 14)
+    _wizard_dlg_add_fixed(dm, 'CaseModeLbl', u'Опции операции Регистр:', rx, fy, lbl_w, 14)
     _wizard_dlg_add_combo(dm, 'CaseModeCb', ctl_x, fy - 2, min(180, ctl_w), 16)
     fy += row_h
-    _wizard_dlg_add_fixed(dm, 'RowFilterLbl', u'Фильтр строк:', rx, fy, lbl_w, 14)
+    _wizard_dlg_add_fixed(dm, 'RowFilterLbl', u'Как фильтровать строки:', rx, fy, lbl_w, 14)
     _wizard_dlg_add_combo(dm, 'RowFilterCb', ctl_x, fy - 2, min(200, ctl_w), 16)
     fy += row_h
     pick_w = 90
@@ -20984,7 +20984,7 @@ def _show_normalize_text_param_dialog(parent_dialog, initial_text, doc=None):
     build_w = 22
     lam_gap = 3
     lam_edit_w = max(70, ctl_w - pick_w - save_w - build_w - 3 * lam_gap)
-    _wizard_dlg_add_fixed(dm, 'ComputeLambdaLbl', u'Лямбда вычисления:', rx, fy, lbl_w, 14)
+    _wizard_dlg_add_fixed(dm, 'ComputeLambdaLbl', u'Лямбда выраж. для вычисления:', rx, fy, lbl_w, 14)
     _wizard_dlg_add_combo(dm, 'ComputeLambdaPickCb', ctl_x, fy - 2, pick_w, 16)
     _wizard_dlg_add_edit(dm, 'ComputeLambdaEd', ctl_x + pick_w + lam_gap, fy - 2, lam_edit_w, 16)
     _wizard_dlg_add_button(
@@ -20996,7 +20996,7 @@ def _show_normalize_text_param_dialog(parent_dialog, initial_text, doc=None):
         ctl_x + pick_w + lam_gap + lam_edit_w + lam_gap + save_w + lam_gap, fy - 2, build_w, 14,
     )
     fy += row_h
-    _wizard_dlg_add_fixed(dm, 'RowLambdaLbl', u'Лямбда фильтра:', rx, fy, lbl_w, 14)
+    _wizard_dlg_add_fixed(dm, 'RowLambdaLbl', u'Лямбда выраж. для фильтра:', rx, fy, lbl_w, 14)
     _wizard_dlg_add_combo(dm, 'RowLambdaPickCb', ctl_x, fy - 2, pick_w, 16)
     _wizard_dlg_add_edit(dm, 'RowLambdaEd', ctl_x + pick_w + lam_gap, fy - 2, lam_edit_w, 16)
     _wizard_dlg_add_button(
@@ -21008,34 +21008,34 @@ def _show_normalize_text_param_dialog(parent_dialog, initial_text, doc=None):
         ctl_x + pick_w + lam_gap + lam_edit_w + lam_gap + save_w + lam_gap, fy - 2, build_w, 14,
     )
     fy += row_h
-    _wizard_dlg_add_button(dm, 'AddOpBtn', u'+ Op', rx, fy, 58, 14)
-    _wizard_dlg_add_button(dm, 'DelOpBtn', u'× Op', rx + 62, fy, 58, 14)
-    _wizard_dlg_add_button(dm, 'UpOpBtn', u'Выше', rx + 124, fy, 58, 14)
-    _wizard_dlg_add_button(dm, 'DownOpBtn', u'Ниже', rx + 186, fy, 58, 14)
+    _wizard_dlg_add_button(dm, 'AddOpBtn', u'Доб. Op', rx, fy, 58, 14)
+    _wizard_dlg_add_button(dm, 'DelOpBtn', u'Уд. Op', rx + 62, fy, 58, 14)
+    _wizard_dlg_add_button(dm, 'UpOpBtn', u'Наверх', rx + 124, fy, 58, 14)
+    _wizard_dlg_add_button(dm, 'DownOpBtn', u'Вниз', rx + 186, fy, 58, 14)
     _wizard_dlg_add_button(dm, 'UpdOpBtn', u'Обновить', rx + 248, fy, 70, 14)
     fy += row_h
-    _wizard_dlg_add_fixed(dm, 'NonTextLbl', u'Нетекст:', rx, fy, lbl_w, 14)
+    _wizard_dlg_add_fixed(dm, 'NonTextLbl', u'Если нетекстовое выражение:', rx, fy, lbl_w, 14)
     _wizard_dlg_add_combo(dm, 'NonTextCb', ctl_x, fy - 2, min(180, ctl_w), 16)
     fy += row_h
-    _wizard_dlg_add_fixed(dm, 'OnErrorLbl', u'При ошибке:', rx, fy, lbl_w, 14)
+    _wizard_dlg_add_fixed(dm, 'OnErrorLbl', u'Поведение при ошибке:', rx, fy, lbl_w, 14)
     _wizard_dlg_add_combo(dm, 'OnErrorCb', ctl_x, fy - 2, min(200, ctl_w), 16)
     fy += row_h
     _wizard_dlg_add_checkbox(dm, 'AsValuesChk', u'Как значения (формулы)', rx, fy, right_w, 14)
     fy += row_h
-    _wizard_dlg_add_fixed(dm, 'KeyLbl', u'Ключ шифра:', rx, fy, lbl_w, 14)
+    _wizard_dlg_add_fixed(dm, 'KeyLbl', u'Ключ для операции шифрования:', rx, fy, lbl_w, 14)
     _wizard_dlg_add_edit(dm, 'KeyEd', ctl_x, fy - 2, ctl_w, 16)
-    fy += row_h
+    fy += row_h-5
     _wizard_dlg_add_fixed(
         dm,
         'KeyHintLbl',
-        u'Можно <<Переменные.secret_key>> (глобальная / карта переменных)',
+        u'Можно указать <<Переменные.secret_key>> (глобальная / карта переменных)',
         ctl_x,
         fy,
         ctl_w,
         12,
     )
-    fy += 12
-    _wizard_dlg_add_fixed(dm, 'KeyCellLbl', u'Ключ ячейка:', rx, fy, lbl_w, 14)
+    fy += 15
+    _wizard_dlg_add_fixed(dm, 'KeyCellLbl', u'Ключ шифрования в ячейке:', rx, fy, lbl_w, 14)
     _wizard_dlg_add_edit(dm, 'KeyCellEd', ctl_x, fy - 2, ctl_w, 16)
     fy += row_h + 2
 
@@ -22295,7 +22295,7 @@ def _show_sort_param_dialog(parent_dialog, initial_text, doc=None):
     _wizard_dlg_add_fixed(dm, 'HintLbl', u'Блоки по листам и ключи сортировки. Столбцы — из списка (накопление через запятую) или вручную. Направление: + (возр.) / - (убыв.).', m, y, dw - m * 2, hint_h, multiline=True)
     y += hint_h + 2
     _wizard_dlg_add_fixed(dm, 'BlocksLbl', u'Листы:', m, y, left_w, 14)
-    _wizard_dlg_add_fixed(dm, 'KeysLbl', u'Ключи:', m + left_w + col_gap, y, right_w, 14)
+    _wizard_dlg_add_fixed(dm, 'KeysLbl', u'Заданные ключи сортировки:', m + left_w + col_gap, y, right_w, 14)
     y += 14
     rx = m + left_w + col_gap
     ctl_x = rx + lbl_w + lbl_gap
@@ -22308,10 +22308,10 @@ def _show_sort_param_dialog(parent_dialog, initial_text, doc=None):
     _wizard_dlg_add_button(dm, 'AddBlockBtn', u'+ Блок', m, y2 + 36, 80, btn_h)
     btn_del_block = _wizard_dlg_add_button(dm, 'DelBlockBtn', u'Удалить', m + 90, y2 + 36, 80, btn_h)
     fy = y2
-    _wizard_dlg_add_fixed(dm, 'KeyColLbl', u'Столбец:', rx, fy, lbl_w, 14)
+    _wizard_dlg_add_fixed(dm, 'KeyColLbl', u'Столбец сортировки:', rx, fy, lbl_w, 14)
     _wizard_dlg_add_combo(dm, 'KeyColCb', ctl_x, fy - 2, ctl_w, 18)
     fy += row_h
-    _wizard_dlg_add_fixed(dm, 'KeyDirLbl', u'Напр.:', rx, fy, lbl_w, 14)
+    _wizard_dlg_add_fixed(dm, 'KeyDirLbl', u'Порядок сортировки:', rx, fy, lbl_w, 14)
     _wizard_dlg_add_combo(dm, 'KeyDirCb', ctl_x, fy - 2, min(120, ctl_w), 18)
     fy += row_h
     left_block_bottom = y2 + 36 + btn_h

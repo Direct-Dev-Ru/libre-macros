@@ -8,7 +8,7 @@ from __future__ import print_function
 Сводные таблицы:          libre_macros_pivot_lib (re-export lm_pp_pivot_*, lm_pp_range_pivot_table)
 
 """
-MACRO_VERSION = "3.10.800"
+MACRO_VERSION = "3.10.801"
 # Подробные логи исполнения постобработки (раскраска, границы и т.д.).
 LIBRE_MACROS_DEBUG = False
 import json
@@ -184,6 +184,67 @@ def lm_pp_set_active_context(ctx):
     _LM_PP_ACTIVE_CTX = ctx
 
 
+_LM_PP_BOUNDARY_OVERRIDES = {}
+
+
+def _lm_pp_boundary_sheet_key(sheet):
+    try:
+        return str(getattr(sheet, "Name", sheet) or "").strip()
+    except Exception:
+        return str(sheet or "").strip()
+
+
+def _lm_pp_clear_boundary_overrides():
+    _LM_PP_BOUNDARY_OVERRIDES.clear()
+
+
+def _lm_pp_set_boundary_config(sheet, fields):
+    key = _lm_pp_boundary_sheet_key(sheet)
+    if key:
+        _LM_PP_BOUNDARY_OVERRIDES[key] = {
+            "active": True,
+            "fields": dict(fields or {}),
+        }
+
+
+def _lm_pp_get_boundary_config(sheet):
+    key = _lm_pp_boundary_sheet_key(sheet)
+    config = _LM_PP_BOUNDARY_OVERRIDES.get(key) or {}
+    return {
+        "active": bool(config.get("active")),
+        "fields": dict(config.get("fields") or {}),
+    }
+
+
+def _lm_pp_resolve_boundary_state(sheet, fallback_header_row=0):
+    sc, sr, ec, er = _lm_vlookup_sheet_used_area(sheet)
+    if er < sr:
+        sc, sr, ec, er = 0, 0, 0, 0
+    config = _lm_pp_get_boundary_config(sheet)
+    fields = config.get("fields") or {}
+    if config.get("active"):
+        header_row = fields.get("header_row", max(0, int(sr)))
+        end_col = fields.get("end_col", max(0, int(ec)))
+        data_start = fields.get("data_start", int(header_row) + 1)
+        end_row = fields.get("end_row", max(0, int(er)))
+    else:
+        try:
+            header_row = max(0, int(fallback_header_row))
+        except (TypeError, ValueError):
+            header_row = max(0, int(sr))
+        end_col = max(0, int(ec))
+        data_start = int(header_row) + 1
+        end_row = max(0, int(er))
+    return {
+        "active": bool(config.get("active")),
+        "start_col": 0,
+        "header_row": int(header_row),
+        "end_col": int(end_col),
+        "data_start": int(data_start),
+        "end_row": int(end_row),
+    }
+
+
 def lm_pp_set_log_stage(stage):
     """«финальная_обработка» — дочерние lm_pp_range_* пишут в журнал финала."""
     global _LM_PP_LOG_STAGE
@@ -192,6 +253,35 @@ def lm_pp_set_log_stage(stage):
 
 def lm_pp_active_log_stage():
     return _LM_PP_LOG_STAGE
+
+
+def lm_pp_range_update_bounds(doc, sheet, data_range, header_row_range, *extra_args):
+    block = _lm_pp_param_block_for_sheet(
+        "обновить_границы", extra_args, doc, sheet
+    )
+    if block is None:
+        if _lm_pp_param_skip_sheet("обновить_границы", extra_args, doc, sheet):
+            return
+        block = {}
+    fields = {}
+    if block.get("header_row") is not None:
+        fields["header_row"] = int(block["header_row"]) - 1
+    if block.get("column_count") is not None:
+        fields["end_col"] = int(block["column_count"]) - 1
+    if block.get("data_start") is not None:
+        fields["data_start"] = int(block["data_start"]) - 1
+    if block.get("data_end") is not None:
+        fields["end_row"] = int(block["data_end"]) - 1
+    _lm_pp_set_boundary_config(sheet, fields)
+    ctx = lm_pp_active_context()
+    if ctx is not None:
+        state = _lm_pp_resolve_boundary_state(
+            sheet, fallback_header_row=ctx.get("header_row", 0)
+        )
+        ctx["header_row"] = state["header_row"]
+        ctx["end_col"] = state["end_col"]
+        ctx["data_start"] = state["data_start"]
+        ctx["end_row"] = state["end_row"]
 
 
 def lm_pp_log_fn_begin():
@@ -25604,6 +25694,7 @@ from libre_macros_values_lib import (  # noqa: E402
     lm_final_fill_down,
     lm_final_fill_up,
     lm_final_unpivot_columns,
+    lm_final_update_bounds,
     lm_final_transpose_table,
     lm_final_form_to_table,
     lm_final_table_to_form,
@@ -25708,6 +25799,7 @@ LM_PP_PUBLIC_NAMES = (
     "lm_pp_range_copy_ranges",
     "lm_pp_range_create_sheet",
     "lm_pp_range_unmerge_collapse",
+    "lm_pp_range_update_bounds",
     "lm_pp_range_add_merge",
     "lm_pp_range_merge_sheets_into_one",
     "lm_pp_copy_sheet_clear_pending",

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Константы и состояние collect_workbooks (AlterOffice 2026)."""
 from __future__ import print_function, unicode_literals
-MACRO_VERSION = "3.10.800"
+MACRO_VERSION = "3.10.801"
 import re
 
 try:
@@ -698,6 +698,10 @@ MERGE_POSTPROCESS_RANGE_REST_HINTS = {
         "1,A,ФИО",
     ),
     "сброс_стрипов": ("не используется", ""),
+    "обновить_границы": (
+        "Опционально задать header_row, column_count, data_start, data_end (строки 1-based); пустые поля — по значащему диапазону.",
+        '[{"v":1,"fn":"обновить_границы","header_row":2,"column_count":8,"data_start":3,"data_end":150}]',
+    ),
     "группировка_по_столбцу": (
         "JSON: marker + agg_fn/agg_columns (или aggs[]); color_totals+total_color — заливка итогов; «Параметры…»",
         '[{"v":1,"fn":"группировка_по_столбцу","marker":"\'Отдел\'","agg_fn":"sum","agg_columns":["\'Сумма_руб\'"],'
@@ -943,6 +947,7 @@ _PP_XML_MAP_SPEC = (
     ("переставить_столбцы", "merge_pp_range_reorder_columns"),
     ("копировать_переместить_лист", "merge_pp_range_copy_sheet"),
     ("сводная_таблица", "merge_pp_range_pivot_table"),
+    ("обновить_границы", "merge_pp_range_update_bounds"),
     ("градиент", "merge_pp_range_color_scale_simple"),
     ("ширина_столбцов", "merge_pp_range_set_column_widths"),
     ("раскрасить_блоки", "merge_pp_range_colorize_data"),
@@ -990,6 +995,7 @@ MERGE_POSTPROCESS_XML_REST_HINTS = {
         "переставить_столбцы",
         "копировать_переместить_лист",
         "сводная_таблица",
+        "обновить_границы",
         "удаление_листов",
         "скрытие_листов",
         "градиент",
@@ -1074,6 +1080,7 @@ _PP_RANGE_MAP_SPEC = (
     ("вставить_диапазон", "merge_pp_range_copy_ranges"),
     ("создать_лист", "merge_pp_range_create_sheet"),
     ("сводная_таблица", "merge_pp_range_pivot_table"),
+    ("обновить_границы", "merge_pp_range_update_bounds"),
     ("удаление_листов", "merge_pp_range_delete_sheets"),
     ("скрытие_листов", "merge_pp_range_hide_sheets"),
     ("сортировка", "merge_pp_range_sort_data"),
@@ -1145,6 +1152,7 @@ MERGE_FINAL_PROCESSING_REST_HINTS = {
         "JSON — кнопка «Параметры»; as_values=true — материализовать перед следующими шагами.",
         '[{"v":1,"fn":"сводная_таблица","source_sheet":"Merge","header_row":"","data_start":"","data_end":"","sheet_name":"","as_values":true,"list_rows_expand":true,"row_fields":["Регион","Отдел"],"column_fields":[],"filter_fields":[],"data_fields":[{"field":"Табельный_номер","function":"LIST_ROWS","list_fields":["Табельный_номер","Должность","Филиал","Комментарий"]}]}]',
     ),
+    "обновить_границы": MERGE_POSTPROCESS_RANGE_REST_HINTS["обновить_границы"],
     "заголовок_плюс_высота": (
         "как в постобработке: height_mm абсолют (мин. 7 мм), add_height=true — плюсовать; пусто — 12,7 мм",
         '[{"v":1,"fn":"заголовок_плюс_высота","height_mm":13,"add_height":false,"sheet":"Сводная"}]',
@@ -1383,6 +1391,7 @@ _FINAL_MAP_SPEC = (
     ("atext_letters", "merge_final_atext_letters"),
     ("mail_merge_files", "merge_final_atext_letters"),
     ("сводная_таблица", "merge_final_pivot_table"),
+    ("обновить_границы", "merge_final_update_bounds"),
 )
 MERGE_FINAL_PROCESSING_MAP = {}
 _MERGE_CODE_POSTPROCESS_ROW = ()

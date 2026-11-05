@@ -7,7 +7,7 @@
 """
 from __future__ import print_function, unicode_literals
 
-MACRO_VERSION = "3.10.800"
+MACRO_VERSION = "3.10.801"
 import re
 import unicodedata
 

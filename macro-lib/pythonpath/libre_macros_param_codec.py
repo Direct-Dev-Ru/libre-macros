@@ -6,7 +6,7 @@ param_decode(fn_key, raw_text) -> list[dict]
 param_encode(fn_key, blocks) -> str
 """
 from __future__ import print_function, unicode_literals
-MACRO_VERSION = "3.10.800"
+MACRO_VERSION = "3.10.801"
 import json
 import re
 
@@ -91,6 +91,8 @@ _FN_ALIASES = {
     "unmerge_collapse": "убрать_объединение",
     "снять_объединение": "убрать_объединение",
     "убрать объединение": "убрать_объединение",
+    "обновить границы": "обновить_границы",
+    "update_bounds": "обновить_границы",
     "add_merge": "добавить_объединение",
     "объединить_ячейки": "добавить_объединение",
     "добавить объединение": "добавить_объединение",
@@ -146,6 +148,7 @@ _SHEET_BLOCK_FORM_FNS = frozenset(
         "добавить_в_карту_переменных",
         "ручной_ввод_в_карту_переменных",
         "пропуск_строк_источника",
+        "обновить_границы",
         "строка_заголовков",
         "отправить_по_почте",
         "подготовка_писем",
@@ -507,6 +510,8 @@ def _decode_json_blocks(fn_key, items):
         return [_normalize_skip_source_rows_block(b) for b in items]
     if fn_key == "строка_заголовков":
         return [_normalize_header_row_block(b) for b in items]
+    if fn_key == "обновить_границы":
+        return [_normalize_update_bounds_block(b) for b in items]
     if fn_key == "группировка_по_столбцу":
         return [_normalize_group_by_column_block(b) for b in items]
     if fn_key == "стиль_печати":
@@ -1619,6 +1624,41 @@ def _normalize_wrap_block(fn_key, block):
     else:
         out.pop("include_header", None)
     return _attach_sheet(out, out.get("sheet"))
+def _normalize_update_bounds_block(block):
+    out = _normalize_block("обновить_границы", block)
+    aliases = (
+        ("header_row", ("header_row",)),
+        ("column_count", ("column_count", "columns")),
+        ("data_start", ("data_start", "start_row")),
+        ("data_end", ("data_end", "end_row")),
+    )
+    auto_values = (u"auto", u"авто", u"used", u"значащий")
+    for target, keys in aliases:
+        raw = None
+        for key in keys:
+            if key in out:
+                raw = out.get(key)
+                break
+        for key in keys[1:]:
+            out.pop(key, None)
+        if raw in (None, u"") or isinstance(raw, bool):
+            out.pop(target, None)
+            continue
+        if unicode(raw).strip().casefold() in auto_values:
+            out.pop(target, None)
+            continue
+        try:
+            value = int(raw)
+        except (TypeError, ValueError):
+            out.pop(target, None)
+            continue
+        if value < 1:
+            out.pop(target, None)
+        else:
+            out[target] = value
+    return _attach_sheet(out, out.get("sheet"))
+
+
 def _normalize_header_plus_height_block(block):
     out = _normalize_block("заголовок_плюс_высота", block)
     try:
