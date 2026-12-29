@@ -535,7 +535,7 @@ def _pp_allows_freeform_c(text):
     return _pp_allows_freeform_b(text)
 
 def _pp_is_plugin_json_c(text):
-    """Колонка C: JSON-массив с блоком функция_плагин (из диалога «Сохранять как JSON»)."""
+    """Колонка C: JSON-массив с блоком функция_плагин."""
     t = unicode(text or u'').strip()
     if not (t.startswith(u'[{') and t.endswith(u'}]')):
         return False
@@ -752,10 +752,6 @@ def _show_plugin_function_dialog(parent_dialog, spec, initial_ref=u'', initial_e
             pass
     try:
         same_all_chk.setState(1 if same_all_init else 0)
-    except Exception:
-        pass
-    try:
-        dlg.getControl('JsonChk').setState(1)
     except Exception:
         pass
     form_block_index = [-1]
@@ -1094,21 +1090,11 @@ def _show_plugin_function_dialog(parent_dialog, spec, initial_ref=u'', initial_e
         if not _pp_allows_freeform_c(val):
             _show_message(u'Некорректная ссылка или код в блоке.', dialog=dlg, doc=doc)
             return None
-    use_json = True
     try:
-        use_json = bool(dlg.getControl('JsonChk').getState())
+        c_out = json.dumps(out_blocks, ensure_ascii=False, separators=(',', ':'))
     except Exception:
-        pass
-    if use_json:
-        try:
-            c_out = json.dumps(out_blocks, ensure_ascii=False, separators=(',', ':'))
-        except Exception:
-            c_out = u''
-        return (c_out, u'')
-    b0 = out_blocks[0] if len(out_blocks) > 0 else {}
-    if b0.get('code'):
-        return (unicode(b0.get('code') or u''), unicode(b0.get('extra') or u''))
-    return (unicode(b0.get('ref') or u''), unicode(b0.get('extra') or u''))
+        c_out = u''
+    return (c_out, u'')
 
 def _build_wizard_catalog():
     """Каталог параметров визарда: имя, режим ввода, повторяемость."""
@@ -8927,14 +8913,6 @@ def _wizard_dlg_add_checkbox(dm, name, label, x, y, w, h):
     chk.PositionY = y
     chk.Width = w
     chk.Height = h
-    if unicode(name or u'') == u'JsonChk':
-        # «Сохранять как JSON» не показывается: вывод всегда в JSON (состояние — по умолчанию).
-        try:
-            chk.EnableVisible = False
-        except Exception:
-            chk.PositionY = int(y) + 30000
-            chk.Width = 1
-            chk.Height = 1
     dm.insertByName(name, chk)
     _wizard_dlg_raise_control(dm, name)
     return chk
@@ -9034,7 +9012,6 @@ def _inner_dialog_add_footer(dm, m, dh, chk_w=200, btn_h=None, btn_w=None, help_
         _inner_dialog_insert_help_button(
             dm, m, dw, y_btn, btn_h, help_key=help_key, after_x=cancel_x + btn_w,
         )
-    _wizard_dlg_add_checkbox(dm, 'JsonChk', u'Сохранять как JSON', ok_x, y_btn + btn_h + 4, chk_w, _pw_cfg._INNER_CHK_H)
 
 
 def _inner_dialog_insert_help_button(dm, m, dw, y_btn, btn_h, help_key=None, after_x=None, help_w=90):
@@ -9610,7 +9587,6 @@ def _show_inner_codec_param_dialog(parent_dialog, fn_key, initial_text, doc=None
     """
     Простой «как у сводной» вложенный диалог-редактор:
     - поле C (многострочное)
-    - ☑ Сохранять как JSON
     - OK/Отмена через PushButtonType
     """
     try:
@@ -9715,7 +9691,6 @@ def _show_inner_codec_param_dialog(parent_dialog, fn_key, initial_text, doc=None
     init = unicode(initial_text or u'').strip()
     if init == u'' and _pp_fn_has_json_params(fn_key):
         init = _pp_minimal_json_for_fn(fn_key, force_as_values=force_as_values)
-    as_json_default = True
     parse_warn = None
     try:
         blocks = param_decode(fn_key, init)
@@ -9776,10 +9751,6 @@ def _show_inner_codec_param_dialog(parent_dialog, fn_key, initial_text, doc=None
         dlg.getControl('ParamEdit').setText(preview)
     except Exception:
         pass
-    try:
-        dlg.getControl('JsonChk').setState(1 if as_json_default else 0)
-    except Exception:
-        pass
     if parse_warn:
         _wp_message_box_execute(doc, parent_dialog, MESSAGEBOX, MSG_BUTTONS.BUTTONS_OK, title, u'Не удалось разобрать текущее значение:\n%s\n\nОткрыт редактор с исходной строкой.' % parse_warn)
     if dlg.execute() != 1:
@@ -9787,11 +9758,6 @@ def _show_inner_codec_param_dialog(parent_dialog, fn_key, initial_text, doc=None
     raw = u''
     try:
         raw = dlg.getControl('ParamEdit').getText().strip()
-    except Exception:
-        pass
-    use_json = True
-    try:
-        use_json = bool(dlg.getControl('JsonChk').getState())
     except Exception:
         pass
     try:
@@ -13196,10 +13162,6 @@ def _show_sheet_block_form_dialog(parent_dialog, fn_key, initial_text, doc=None,
             same_all_chk.setState(1 if same_all_init else 0)
         except Exception:
             pass
-    try:
-        dlg.getControl('JsonChk').setState(1)
-    except Exception:
-        pass
     form_block_index = [-1]
     sheet_field_guard = [False]
     form_loading = [False]
@@ -16702,7 +16664,7 @@ def show_sheets_pick_rename_dialog(parent_dialog=None, initial_text=u'', doc=Non
     - список блоков «источник → результат»;
     - явные поля имени источника и имени в результате;
     - игнорировать скрытые (по умолчанию выкл.);
-    - JSON по умолчанию (чекбокс «Сохранять как JSON»).
+    - JSON по умолчанию.
     - combo имён — из файла-источника (source_path) через openpyxl/odf, без UNO.
 
     Legacy CSV (Старое->Новое,!hidden) тоже читается и при снятом JSON пишется обратно.
@@ -16801,10 +16763,6 @@ def show_sheets_pick_rename_dialog(parent_dialog=None, initial_text=u'', doc=Non
 
     try:
         ignore_chk.setState(1 if ignore_hidden else 0)
-    except Exception:
-        pass
-    try:
-        dlg.getControl('JsonChk').setState(1)
     except Exception:
         pass
 
@@ -16986,15 +16944,7 @@ def show_sheets_pick_rename_dialog(parent_dialog=None, initial_text=u'', doc=Non
         ign = bool(ignore_chk.getState())
     except Exception:
         ign = False
-    try:
-        as_json = bool(dlg.getControl('JsonChk').getState())
-    except Exception:
-        as_json = True
-
-    if as_json:
-        return sheets_map_encode_json(items, ignore_hidden=ign)
-    toks = sheets_map_to_legacy_tokens(items, ignore_hidden=ign)
-    return u','.join(toks)
+    return sheets_map_encode_json(items, ignore_hidden=ign)
 
 
 def _columns_wizard_list_header_names(source_path, doc=None):
@@ -17256,10 +17206,6 @@ def show_columns_pick_rename_dialog(parent_dialog=None, initial_text=u'', doc=No
         pick_ed.setText(pick_text if pick_text != u'*' else u'')
     except Exception:
         pass
-    try:
-        dlg.getControl('JsonChk').setState(1)
-    except Exception:
-        pass
 
     sel_idx = [-1]
     form_guard = [False]
@@ -17435,15 +17381,7 @@ def show_columns_pick_rename_dialog(parent_dialog=None, initial_text=u'', doc=No
     if pick_out == u'':
         pick_out = u'*'
 
-    try:
-        as_json = bool(dlg.getControl('JsonChk').getState())
-    except Exception:
-        as_json = True
-
-    if as_json:
-        return columns_map_encode_json(pick_out, items)
-    toks = columns_map_to_legacy_tokens(pick_out, items)
-    return u','.join(toks)
+    return columns_map_encode_json(pick_out, items)
 
 
 def _show_sheet_list_panel_dialog(parent_dialog, fn_key, initial_text, doc=None):
@@ -17570,10 +17508,6 @@ def _show_sheet_list_panel_dialog(parent_dialog, fn_key, initial_text, doc=None)
     all_chk = dlg.getControl('AllSheetsChk')
     sheets_lb = dlg.getControl('SheetsLB')
     sheet_ed = dlg.getControl('SheetNameEd')
-    try:
-        dlg.getControl('JsonChk').setState(1)
-    except Exception:
-        pass
     try:
         all_chk.setState(1 if all_sheets else 0)
     except Exception:
@@ -17730,11 +17664,6 @@ def _show_sheet_list_panel_dialog(parent_dialog, fn_key, initial_text, doc=None)
     _sync_sheet_controls_enabled()
     if dlg.execute() != 1:
         return None
-    use_json = True
-    try:
-        use_json = bool(dlg.getControl('JsonChk').getState())
-    except Exception:
-        pass
     all_on = False
     try:
         all_on = bool(all_chk.getState())
@@ -17796,7 +17725,6 @@ def _show_sheet_block_grid_v1_dialog(parent_dialog, fn_key, initial_text, doc=No
     SheetBlockGrid v1 (минимально жизнеспособный):
     - грид: Лист | Параметры (в текстовом виде)
     - кнопки: + Блок / Удалить / Правка…
-    - чекбокс «Сохранять как JSON»
     Хранение: blocks через libre_macros_param_codec.
     """
     from libre_macros_param_codec import param_decode, param_encode
@@ -17895,10 +17823,6 @@ def _show_sheet_block_grid_v1_dialog(parent_dialog, fn_key, initial_text, doc=No
     _wizard_wire_help_button(dlg, doc=doc)
 
     grid = dlg.getControl('BlocksGrid')
-    try:
-        dlg.getControl('JsonChk').setState(1)
-    except Exception:
-        pass
 
     class _GridHandler(unohelper.Base, XActionListener):
 
@@ -17979,11 +17903,6 @@ def _show_sheet_block_grid_v1_dialog(parent_dialog, fn_key, initial_text, doc=No
             pass
     if dlg.execute() != 1:
         return None
-    use_json = True
-    try:
-        use_json = bool(dlg.getControl('JsonChk').getState())
-    except Exception:
-        pass
     out_blocks = []
     try:
         n = data_model.getRowCount()
@@ -18158,7 +18077,6 @@ def _show_colorize_blocks_param_dialog(parent_dialog, initial_text, doc=None):
     except Exception:
         pass
     json_y = btn_y + btn_h + 4
-    _wizard_dlg_add_checkbox(dm, 'JsonChk', u'Сохранять как JSON', m, json_y, 200, _pw_cfg._INNER_CHK_H)
     dm.Height = json_y + _pw_cfg._INNER_CHK_H + m
     dlg = sm.createInstanceWithContext('com.sun.star.awt.UnoControlDialog', ctx)
     dlg.setModel(dm)
@@ -18174,10 +18092,6 @@ def _show_colorize_blocks_param_dialog(parent_dialog, initial_text, doc=None):
     sort_cb = dlg.getControl('SortCb')
     outline_chk = dlg.getControl('OutlineChk')
     outline_col_cb = dlg.getControl('OutlineColCb')
-    try:
-        dlg.getControl('JsonChk').setState(1)
-    except Exception:
-        pass
     try:
         _set_combo_items(sort_cb, (u'нет', u'+', u'-'), u'нет')
     except Exception:
@@ -18195,11 +18109,6 @@ def _show_colorize_blocks_param_dialog(parent_dialog, initial_text, doc=None):
     col_text_prev = [u'']
     colors_text_prev = [u'']
     pick_guard = [False]
-    def _use_json_mode():
-        try:
-            return bool(dlg.getControl('JsonChk').getState())
-        except Exception:
-            return True
 
     def _colors_token_to_text(val):
         """
@@ -18222,12 +18131,9 @@ def _show_colorize_blocks_param_dialog(parent_dialog, initial_text, doc=None):
                 return u''
 
     def _colorize_color_sep():
-        return u',' if _use_json_mode() else u'%'
+        return u','
 
     def _colorize_color_seps():
-        s = _colorize_color_sep()
-        if s == u'%':
-            return (u'%', u',', u';')
         return (u',', u';', u'%')
 
     def _format_colors_for_field(colors):
@@ -18245,7 +18151,7 @@ def _show_colorize_blocks_param_dialog(parent_dialog, initial_text, doc=None):
         raw = unicode(raw_text or u'').strip()
         if raw == '':
             return []
-        if _use_json_mode() and raw[:1] in (u'[', u'('):
+        if raw[:1] in (u'[', u'('):
             try:
                 val = json.loads(raw)
             except Exception:
@@ -19794,7 +19700,6 @@ def _show_block_rules_param_dialog(parent_dialog, fn_key, initial_text, doc=None
     except Exception:
         pass
     json_y = btn_y + btn_h + 4
-    _wizard_dlg_add_checkbox(dm, 'JsonChk', u'Сохранять как JSON', m, json_y, 200, _pw_cfg._INNER_CHK_H)
     dh = json_y + _pw_cfg._INNER_CHK_H + m
     dm.Height = dh
     dlg = sm.createInstanceWithContext('com.sun.star.awt.UnoControlDialog', ctx)
@@ -19824,10 +19729,6 @@ def _show_block_rules_param_dialog(parent_dialog, fn_key, initial_text, doc=None
     del_rule_btn = dlg.getControl('DelRuleBtn')
     upd_rule_btn = dlg.getControl('UpdRuleBtn')
     explicit_rule_update = bool(cfg.get('rule_explicit_update'))
-    try:
-        dlg.getControl('JsonChk').setState(1)
-    except Exception:
-        pass
     form_block_index = [-1]
     last_rule_index = [-1]
     sheet_field_guard = [False]
@@ -20992,6 +20893,15 @@ def _show_normalize_text_param_dialog(parent_dialog, initial_text, doc=None):
         if oe in _pw_cfg.NORMALIZE_ON_ERROR_CODE:
             oe = _pw_cfg.NORMALIZE_ON_ERROR_CODE[oe]
         nb['on_error'] = oe if oe in _pw_cfg.NORMALIZE_ON_ERROR_LABEL else u'keep'
+        op = unicode(nb.get('output_policy') or u'replace').strip().casefold() or u'replace'
+        if op in _pw_cfg.NORMALIZE_OUTPUT_CODE:
+            op = _pw_cfg.NORMALIZE_OUTPUT_CODE[op]
+        nb['output_policy'] = op if op in (u'replace', u'new') else u'replace'
+        ncn = unicode(nb.get('new_column') or u'').strip()
+        if ncn != u'':
+            nb['new_column'] = ncn
+        else:
+            nb.pop('new_column', None)
         if 'as_values' not in nb:
             nb['as_values'] = True
         norm_blocks.append(nb)
@@ -21007,6 +20917,7 @@ def _show_normalize_text_param_dialog(parent_dialog, initial_text, doc=None):
             ],
             'non_text': u'skip',
             'on_error': u'keep',
+            'output_policy': u'replace',
             'as_values': True,
         }]
 
@@ -21108,11 +21019,16 @@ def _show_normalize_text_param_dialog(parent_dialog, initial_text, doc=None):
     _wizard_dlg_add_button(dm, 'DownOpBtn', u'Вниз', rx + 186, fy, 58, 14)
     _wizard_dlg_add_button(dm, 'UpdOpBtn', u'Обновить', rx + 248, fy, 70, 14)
     fy += row_h
-    _wizard_dlg_add_fixed(dm, 'NonTextLbl', u'Если нетекстовое выражение:', rx, fy, lbl_w, 14)
-    _wizard_dlg_add_combo(dm, 'NonTextCb', ctl_x, fy - 2, min(180, ctl_w), 16)
+    _wizard_dlg_add_fixed(dm, 'NonTextLbl', u'Нетекстовое:', rx, fy, 80, 14)
+    _wizard_dlg_add_combo(dm, 'NonTextCb', rx + 84, fy - 2, 118, 16)
+    err_x = rx + 84 + 118 + 12
+    _wizard_dlg_add_fixed(dm, 'OnErrorLbl', u'При ошибке:', err_x, fy, 76, 14)
+    _wizard_dlg_add_combo(dm, 'OnErrorCb', err_x + 80, fy - 2, 140, 16)
     fy += row_h
-    _wizard_dlg_add_fixed(dm, 'OnErrorLbl', u'Поведение при ошибке:', rx, fy, lbl_w, 14)
-    _wizard_dlg_add_combo(dm, 'OnErrorCb', ctl_x, fy - 2, min(200, ctl_w), 16)
+    _wizard_dlg_add_fixed(dm, 'OutPolicyLbl', u'Вывод результата:', rx, fy, 96, 14)
+    _wizard_dlg_add_combo(dm, 'OutPolicyCb', rx + 100, fy - 2, 120, 16)
+    _wizard_dlg_add_fixed(dm, 'NewColLbl', u'Имя столбца:', rx + 232, fy, 76, 14)
+    _wizard_dlg_add_edit(dm, 'NewColEd', rx + 312, fy - 2, max(60, right_w - 314), 16)
     fy += row_h
     _wizard_dlg_add_checkbox(dm, 'AsValuesChk', u'Как значения (формулы)', rx, fy, right_w, 14)
     fy += row_h
@@ -21155,7 +21071,6 @@ def _show_normalize_text_param_dialog(parent_dialog, initial_text, doc=None):
     except Exception:
         pass
     json_y = btn_y + btn_h + 4
-    _wizard_dlg_add_checkbox(dm, 'JsonChk', u'Сохранять как JSON', m, json_y, 200, _pw_cfg._INNER_CHK_H)
     dm.Height = json_y + _pw_cfg._INNER_CHK_H + m
 
     dlg = sm.createInstanceWithContext('com.sun.star.awt.UnoControlDialog', ctx)
@@ -21207,13 +21122,29 @@ def _show_normalize_text_param_dialog(parent_dialog, initial_text, doc=None):
         saved_lambdas_state[0] = []
     non_text_cb = dlg.getControl('NonTextCb')
     on_error_cb = dlg.getControl('OnErrorCb')
+    out_policy_cb = dlg.getControl('OutPolicyCb')
+    new_col_lbl = dlg.getControl('NewColLbl')
+    new_col_ed = dlg.getControl('NewColEd')
     as_values_chk = dlg.getControl('AsValuesChk')
+
+    def _sync_out_policy_ui():
+        on_new = False
+        try:
+            on_new = _normalize_code_from_label(
+                _combo_control_text(out_policy_cb), _pw_cfg.NORMALIZE_OUTPUT_CODE, u'replace'
+            ) == u'new'
+        except Exception:
+            on_new = False
+        try:
+            new_col_ed.setVisible(on_new)
+        except Exception:
+            pass
+        try:
+            new_col_lbl.setVisible(on_new)
+        except Exception:
+            pass
     key_ed = dlg.getControl('KeyEd')
     key_cell_ed = dlg.getControl('KeyCellEd')
-    try:
-        dlg.getControl('JsonChk').setState(1)
-    except Exception:
-        pass
 
     form_block_index = [-1]
     sheet_field_guard = [False]
@@ -21228,12 +21159,15 @@ def _show_normalize_text_param_dialog(parent_dialog, initial_text, doc=None):
     case_labels = tuple(lab for _c, lab in _pw_cfg.NORMALIZE_CASE_MODES)
     nt_labels = tuple(lab for _c, lab in _pw_cfg.NORMALIZE_NON_TEXT_CHOICES)
     oe_labels = tuple(lab for _c, lab in _pw_cfg.NORMALIZE_ON_ERROR_CHOICES)
+    out_labels = tuple(lab for _c, lab in _pw_cfg.NORMALIZE_OUTPUT_CHOICES)
     rf_labels = tuple(lab for _c, lab in _pw_cfg.NORMALIZE_ROW_FILTER_CHOICES)
     try:
         _set_combo_items(op_type_cb, op_labels, op_labels[0] if op_labels else u'')
         _set_combo_items(case_mode_cb, case_labels, _pw_cfg.NORMALIZE_CASE_LABEL.get(u'proper', u''))
         _set_combo_items(non_text_cb, nt_labels, _pw_cfg.NORMALIZE_NON_TEXT_LABEL.get(u'skip', u''))
         _set_combo_items(on_error_cb, oe_labels, _pw_cfg.NORMALIZE_ON_ERROR_LABEL.get(u'keep', u''))
+        _set_combo_items(out_policy_cb, out_labels, _pw_cfg.NORMALIZE_OUTPUT_LABEL.get(u'replace', u''))
+        _sync_out_policy_ui()
         _set_combo_items(
             row_filter_cb, rf_labels, _pw_cfg.NORMALIZE_ROW_FILTER_LABEL.get(u'all', u'')
         )
@@ -21645,6 +21579,16 @@ def _show_normalize_text_param_dialog(parent_dialog, initial_text, doc=None):
         )
         if b['on_error'] not in _pw_cfg.NORMALIZE_ON_ERROR_LABEL:
             b['on_error'] = u'keep'
+        b['output_policy'] = _normalize_code_from_label(
+            _combo_control_text(out_policy_cb), _pw_cfg.NORMALIZE_OUTPUT_CODE, u'replace'
+        )
+        if b['output_policy'] not in (u'replace', u'new'):
+            b['output_policy'] = u'replace'
+        ncn = unicode(new_col_ed.getText() or u'').strip()
+        if ncn != u'':
+            b['new_column'] = ncn
+        else:
+            b.pop('new_column', None)
         try:
             b['as_values'] = bool(as_values_chk.getState())
         except Exception:
@@ -21847,6 +21791,7 @@ def _show_normalize_text_param_dialog(parent_dialog, initial_text, doc=None):
         _refresh_ops(bi, 0)
         nt = unicode(b.get('non_text') or u'skip')
         oe = unicode(b.get('on_error') or u'keep')
+        op = unicode(b.get('output_policy') or u'replace')
         try:
             _apply_combo_selection(
                 non_text_cb, nt_labels,
@@ -21856,8 +21801,17 @@ def _show_normalize_text_param_dialog(parent_dialog, initial_text, doc=None):
                 on_error_cb, oe_labels,
                 select_name=_pw_cfg.NORMALIZE_ON_ERROR_LABEL.get(oe, oe_labels[0]),
             )
+            _apply_combo_selection(
+                out_policy_cb, out_labels,
+                select_name=_pw_cfg.NORMALIZE_OUTPUT_LABEL.get(op, out_labels[0]),
+            )
         except Exception:
             pass
+        try:
+            new_col_ed.setText(unicode(b.get('new_column') or u''))
+        except Exception:
+            pass
+        _sync_out_policy_ui()
         try:
             as_values_chk.setState(1 if b.get('as_values', True) else 0)
         except Exception:
@@ -22229,6 +22183,10 @@ def _show_normalize_text_param_dialog(parent_dialog, initial_text, doc=None):
                 _compute_lambda_pick_apply_name(pick_name)
                 _auto_update_op()
                 return
+            if _wizard_dlg_is_named_control(src, out_policy_cb, u'OutPolicyCb'):
+                _sync_params()
+                _sync_out_policy_ui()
+                return
             if _wizard_dlg_is_named_control(src, non_text_cb, u'NonTextCb'):
                 _sync_params()
                 return
@@ -22280,8 +22238,8 @@ def _show_normalize_text_param_dialog(parent_dialog, initial_text, doc=None):
             pass
     for ctl in (
         blocks_lb, ops_lb, cols_cb, sheet_ed, op_type_cb, case_mode_cb,
-        row_filter_cb, non_text_cb, on_error_cb, as_values_chk, row_lambda_pick_cb,
-        compute_lambda_pick_cb,
+        row_filter_cb, non_text_cb, on_error_cb, out_policy_cb, as_values_chk,
+        row_lambda_pick_cb, compute_lambda_pick_cb,
     ):
         try:
             ctl.addItemListener(handler)
@@ -22289,7 +22247,7 @@ def _show_normalize_text_param_dialog(parent_dialog, initial_text, doc=None):
             pass
     for ctl in (
         sheet_ed, cols_cb, key_ed, key_cell_ed, row_lambda_ed, compute_lambda_ed,
-        op_type_cb,
+        op_type_cb, new_col_ed,
     ):
         try:
             ctl.addTextListener(handler)
@@ -22310,11 +22268,7 @@ def _show_normalize_text_param_dialog(parent_dialog, initial_text, doc=None):
     if rc == 1:
         _sync_params()
         try:
-            as_json = bool(dlg.getControl('JsonChk').getState())
-        except Exception:
-            as_json = True
-        try:
-            result = param_encode(fn_key, norm_blocks) if as_json else param_encode(fn_key, norm_blocks)
+            result = param_encode(fn_key, norm_blocks)
         except Exception:
             result = param_encode(fn_key, norm_blocks)
     try:
@@ -22450,7 +22404,6 @@ def _show_sort_param_dialog(parent_dialog, initial_text, doc=None):
     except Exception:
         pass
     json_y = btn_y + btn_h + 4
-    _wizard_dlg_add_checkbox(dm, 'JsonChk', u'Сохранять как JSON', m, json_y, 200, _pw_cfg._INNER_CHK_H)
     dm.Height = json_y + _pw_cfg._INNER_CHK_H + m + 6
     dlg = sm.createInstanceWithContext('com.sun.star.awt.UnoControlDialog', ctx)
     dlg.setModel(dm)
@@ -22473,10 +22426,6 @@ def _show_sort_param_dialog(parent_dialog, initial_text, doc=None):
             dlg.getControl(_red_name).Model.TextColor = 0xCC0000
         except Exception:
             pass
-    try:
-        dlg.getControl('JsonChk').setState(1)
-    except Exception:
-        pass
     try:
         _set_combo_items(key_dir_cb, (u'+', u'-'), u'+')
     except Exception:

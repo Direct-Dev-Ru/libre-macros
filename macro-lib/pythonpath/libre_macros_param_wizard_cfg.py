@@ -5398,6 +5398,12 @@ NORMALIZE_ON_ERROR_CHOICES = (
 )
 NORMALIZE_ON_ERROR_LABEL = {code: label for code, label in NORMALIZE_ON_ERROR_CHOICES}
 NORMALIZE_ON_ERROR_CODE = {label.casefold(): code for code, label in NORMALIZE_ON_ERROR_CHOICES}
+NORMALIZE_OUTPUT_CHOICES = (
+    (u"replace", u"На месте"),
+    (u"new", u"Новый столбец"),
+)
+NORMALIZE_OUTPUT_LABEL = {code: label for code, label in NORMALIZE_OUTPUT_CHOICES}
+NORMALIZE_OUTPUT_CODE = {label.casefold(): code for code, label in NORMALIZE_OUTPUT_CHOICES}
 NORMALIZE_ROW_FILTER_CHOICES = (
     (u"all", u"все"),
     (u"non_empty", u"непустые"),

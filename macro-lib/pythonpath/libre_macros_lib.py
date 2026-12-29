@@ -22815,6 +22815,8 @@ def lm_pp_range_normalize_text(doc, sheet, data_range, header_row_range, *extra_
     Лямбда: ``lambda rows: rows("Столбец")`` / ``rows("Столбец")[-1]`` (соседняя строка).
     ``upd_rows("Столбец")`` / ``upd_rows_seen(...)`` — уже обработанные строки выше текущей.
     Legacy: ``lambda row: row.get("Наименование")`` (dict заголовков + ``row_id``).
+    ``output_policy``: replace (по умолчанию) | new — результат в новый столбец
+    справа (имя — new_column, иначе «Столбец_n»; формат копируется с исходного столбца).
     """
     from libre_macros_normalize_lib import (
         NormalizeOpError,
@@ -22872,6 +22874,10 @@ def lm_pp_range_normalize_text(doc, sheet, data_range, header_row_range, *extra_
 
     non_text = str(block.get("non_text") or "skip").strip() or "skip"
     on_error = str(block.get("on_error") or "keep").strip() or "keep"
+    output_policy = str(block.get("output_policy") or "replace").strip().casefold()
+    if output_policy not in ("replace", "new"):
+        output_policy = "replace"
+    new_column_base = str(block.get("new_column") or "").strip()
     empty_cells = str(block.get("empty_cells") or "skip").strip() or "skip"
     as_values = block.get("as_values")
     if as_values is None:
@@ -22964,10 +22970,32 @@ def lm_pp_range_normalize_text(doc, sheet, data_range, header_row_range, *extra_
 
     rows_accessor = make_rows_accessor(data_arr, headers, start_col=0)
 
+    used_titles = [str(t or "").strip() for t in headers]
+    new_col_names = []
+
+    def _next_new_column_title():
+        if new_column_base != "":
+            if len(new_col_names) == 0:
+                return new_column_base
+            return "%s_%d" % (new_column_base, len(new_col_names) + 1)
+        n = 1
+        while True:
+            cand = "Столбец_%d" % n
+            ckey = lm_identity_key(cand)
+            hit = False
+            for t in used_titles:
+                if lm_identity_key(t) == ckey:
+                    hit = True
+                    break
+            if not hit:
+                return cand
+            n += 1
+
     changed_cells = 0
     skipped_cells = 0
     error_cells = 0
     changed_cols = 0
+    new_cols = 0
 
     for col in cols:
         col = int(col)
@@ -23051,33 +23079,51 @@ def lm_pp_range_normalize_text(doc, sheet, data_range, header_row_range, *extra_
                 changed_cells += 1
                 out_rows.append((new_text,))
                 try:
-                    if row_i < len(data_arr) and col < len(data_arr[row_i]):
-                        data_arr[row_i][col] = new_text
+                    if output_policy != "new":
+                        if row_i < len(data_arr) and col < len(data_arr[row_i]):
+                            data_arr[row_i][col] = new_text
                 except Exception:
                     pass
             else:
                 out_rows.append((v,))
             upd_store.commit(row_i)
             row_i = row_i + 1
-        if stop_sheet:
-            if col_changed:
-                try:
-                    rng = sheet.getCellRangeByPosition(col, sr, col, er)
-                    need = er - sr + 1
-                    while len(out_rows) < need:
-                        out_rows.append(("",))
-                    rng.setDataArray(tuple(out_rows[:need]))
-                except Exception:
-                    pass
-            break
-        if col_changed:
+        write_col = col
+        if output_policy == "new":
+            write_col = row_end_col + 1 + len(new_col_names)
+            title = _next_new_column_title()
+            new_col_names.append(title)
+            used_titles.append(title)
             try:
-                rng = sheet.getCellRangeByPosition(col, sr, col, er)
+                sheet.getCellByPosition(write_col, hr).String = title
+            except Exception:
+                pass
+            try:
+                sheet.getColumns().getByIndex(write_col).Width = sheet.getColumns().getByIndex(col).Width
+            except Exception:
+                pass
+            try:
+                _lm_pp_clone_concat_column_formats(sheet, col, write_col, hr, sr, er)
+            except Exception:
+                pass
+        write_needed = False
+        if output_policy == "new":
+            write_needed = True
+        elif col_changed:
+            write_needed = True
+        if stop_sheet and not col_changed:
+            write_needed = False
+        if write_needed:
+            try:
+                rng = sheet.getCellRangeByPosition(write_col, sr, write_col, er)
                 need = er - sr + 1
                 while len(out_rows) < need:
                     out_rows.append(("",))
                 rng.setDataArray(tuple(out_rows[:need]))
-                changed_cols += 1
+                if output_policy == "new":
+                    new_cols += 1
+                else:
+                    changed_cols += 1
             except Exception as err:
                 _lm_log_postprocess(
                     doc,
@@ -23085,8 +23131,10 @@ def lm_pp_range_normalize_text(doc, sheet, data_range, header_row_range, *extra_
                     "диапазон",
                     fn_key,
                     "ошибка",
-                    "col=%s setDataArray: %s" % (col + 1, err),
+                    "col=%s setDataArray: %s" % (write_col + 1, err),
                 )
+        if stop_sheet:
+            break
 
     _lm_log_postprocess(
         doc,
@@ -23094,11 +23142,12 @@ def lm_pp_range_normalize_text(doc, sheet, data_range, header_row_range, *extra_
         "диапазон",
         fn_key,
         "ok",
-        "ops=%d, столбцов=%d, изм.столбцов=%d, изм.ячеек=%d, пропуск=%d, ошибок=%d"
+        "ops=%d, столбцов=%d, изм.столбцов=%d, новых_столбцов=%d, изм.ячеек=%d, пропуск=%d, ошибок=%d"
         % (
             len(ops),
             len(cols),
             changed_cols,
+            new_cols,
             changed_cells,
             skipped_cells,
             error_cells,

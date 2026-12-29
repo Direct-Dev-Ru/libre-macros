@@ -146,7 +146,6 @@ def _show_codec_editor_dialog( fn_key, title, hint, initial_text, parent_dialog=
         return None
 
     initial_text = unicode(initial_text or "")
-    as_json_default = True
     try:
         blocks = param_decode(fn_key, initial_text)
         preview = param_encode(fn_key, blocks)
@@ -188,8 +187,6 @@ def _show_codec_editor_dialog( fn_key, title, hint, initial_text, parent_dialog=
         dm, "ParamEdit", m, y, dw - m * 2, edit_h, multiline=True, readonly=False
     )
     y += edit_h + 6
-    _wizard_dlg_add_checkbox(dm, "JsonChk", "Сохранять как JSON", m, y, 200, 14)
-    y += 26
     ok_btn = dm.createInstance("com.sun.star.awt.UnoControlButtonModel")
     ok_btn.Name = "OkButton"
     ok_btn.Label = "OK"
@@ -232,14 +229,8 @@ def _show_codec_editor_dialog( fn_key, title, hint, initial_text, parent_dialog=
         )
 
     param_edit = _dlg_control(dlg, "ParamEdit")
-    json_chk = _dlg_control(dlg, "JsonChk")
     if param_edit is not None:
         param_edit.setText(preview)
-    if json_chk is not None:
-        try:
-            json_chk.setState(1 if as_json_default else 0)
-        except Exception:
-            pass
     if parse_warn and doc is not None:
         _wp_message_box_execute(
             doc,
@@ -260,12 +251,6 @@ def _show_codec_editor_dialog( fn_key, title, hint, initial_text, parent_dialog=
             raw = param_edit.getText().strip()
         except Exception:
             raw = u""
-    use_json = True
-    if json_chk is not None:
-        try:
-            use_json = bool(json_chk.getState())
-        except Exception:
-            pass
     try:
         blocks = param_decode(fn_key, raw)
         return param_encode(fn_key, blocks)
