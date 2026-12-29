@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Константы и состояние collect_workbooks (AlterOffice 2026)."""
 from __future__ import print_function, unicode_literals
-MACRO_VERSION = "3.10.801"
+MACRO_VERSION = "3.10.802"
 import re
 
 try:
@@ -345,6 +345,18 @@ MERGE_FLAG_DEFAULTS = {
     # False (по умолчанию) — прямой collect_workbooks_run(): в AlterOffice 2026
     # executeDispatch(collect_workbooks_run) часто зависает после «Этап 1 OK».
     "MERGE_SCHEDULE_STAGE2_VIA_DISPATCH": False,
+    # Да (по умолчанию) — проверять наличие файлов-источников до запуска сбора.
+    # Нет — без предварительного анализа: сводка подтверждения заменяется
+    # предупреждением «результат не гарантирован», отсутствующие файлы дают
+    # «Файл не открыт» и предупреждение в итог.
+    "MERGE_SOURCE_PRECHECK": True,
+    # Да — перед анализом и сводкой упаковать все файлы-источники в ZIP
+    # и развернуть во временный каталог; сбор читает локальные копии.
+    "MERGE_SOURCE_TEMP_COPY": False,
+    # Каталог ZIP и temp-копий источников; пусто — системный temp.
+    "MERGE_SOURCE_TEMP_DIR": "",
+    # Да — не удалять ZIP и temp-копии после сбора (для разбора).
+    "MERGE_SOURCE_TEMP_KEEP": False,
 }
 MERGE_RESULT_AUTOFILTER = MERGE_FLAG_DEFAULTS["MERGE_RESULT_AUTOFILTER"]
 MERGE_FREEZE_HEADER = MERGE_FLAG_DEFAULTS["MERGE_FREEZE_HEADER"]
@@ -366,6 +378,10 @@ MERGE_XML_CONVERT_TO_NUMBERS = MERGE_FLAG_DEFAULTS["MERGE_XML_CONVERT_TO_NUMBERS
 MERGE_XML_DATETIME_FORMATS = MERGE_FLAG_DEFAULTS["MERGE_XML_DATETIME_FORMATS"]
 MERGE_SOURCE_VIEW_SUBFOLDERS = MERGE_FLAG_DEFAULTS["MERGE_SOURCE_VIEW_SUBFOLDERS"]
 MERGE_SOURCE_EXCLUDE_MASK = MERGE_FLAG_DEFAULTS["MERGE_SOURCE_EXCLUDE_MASK"]
+MERGE_SOURCE_PRECHECK = MERGE_FLAG_DEFAULTS["MERGE_SOURCE_PRECHECK"]
+MERGE_SOURCE_TEMP_COPY = MERGE_FLAG_DEFAULTS["MERGE_SOURCE_TEMP_COPY"]
+MERGE_SOURCE_TEMP_DIR = MERGE_FLAG_DEFAULTS["MERGE_SOURCE_TEMP_DIR"]
+MERGE_SOURCE_TEMP_KEEP = MERGE_FLAG_DEFAULTS["MERGE_SOURCE_TEMP_KEEP"]
 MERGE_PROGRESS_UI_STATUS = "status"
 MERGE_PROGRESS_UI_DIALOG = "dialog"
 _MERGE_FMT_MAX_COL_WIDTH_INCH = 3.0
@@ -420,6 +436,10 @@ P_MERGE_XML_CONVERT_TO_NUMBERS = "MERGE_XML_CONVERT_TO_NUMBERS"
 P_MERGE_XML_DATETIME_FORMATS = "MERGE_XML_DATETIME_FORMATS"
 P_MERGE_SOURCE_VIEW_SUBFOLDERS = "MERGE_SOURCE_VIEW_SUBFOLDERS"
 P_MERGE_SOURCE_EXCLUDE_MASK = "MERGE_SOURCE_EXCLUDE_MASK"
+P_MERGE_SOURCE_PRECHECK = "Предварительный_анализ"
+P_MERGE_SOURCE_TEMP_COPY = "Копировать_Источники_В_Temp"
+P_MERGE_SOURCE_TEMP_DIR = "Папка_Temp_Источников"
+P_MERGE_SOURCE_TEMP_KEEP = "Хранить_Temp_Источников"
 P_MERGE_XML_RESULT_DIR = "Папка_результата"
 P_MERGE_POSTPROCESS_RANGE = "Постобработка_Диапазон"
 P_MERGE_POSTPROCESS_ROW = "Постобработка_Строка"

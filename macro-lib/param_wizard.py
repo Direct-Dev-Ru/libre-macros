@@ -8,7 +8,7 @@ from __future__ import print_function, unicode_literals
 Назначение: диалог выбора параметра, подсказки, выпадающие списки и запись значений
 на лист параметров. Точка входа: set_merge_param().
 """
-MACRO_VERSION = "3.10.801"
+MACRO_VERSION = "3.10.802"
 import ast
 import glob
 import json
@@ -1135,6 +1135,10 @@ def _build_wizard_catalog():
         p_xml_dt_formats = getattr(cw, 'P_MERGE_XML_DATETIME_FORMATS', u'MERGE_XML_DATETIME_FORMATS')
         p_src_subfolders = getattr(cw, 'P_MERGE_SOURCE_VIEW_SUBFOLDERS', u'MERGE_SOURCE_VIEW_SUBFOLDERS')
         p_src_exclude = getattr(cw, 'P_MERGE_SOURCE_EXCLUDE_MASK', u'MERGE_SOURCE_EXCLUDE_MASK')
+        p_precheck = getattr(cw, 'P_MERGE_SOURCE_PRECHECK', u'Предварительный_анализ')
+        p_src_temp_copy = getattr(cw, 'P_MERGE_SOURCE_TEMP_COPY', u'Копировать_Источники_В_Temp')
+        p_src_temp_dir = getattr(cw, 'P_MERGE_SOURCE_TEMP_DIR', u'Папка_Temp_Источников')
+        p_src_temp_keep = getattr(cw, 'P_MERGE_SOURCE_TEMP_KEEP', u'Хранить_Temp_Источников')
         p_debug = getattr(cw, 'P_MERGE_DEBUG', u'MERGE_DEBUG')
         p_debug_console = getattr(cw, 'P_MERGE_DEBUG_CONSOLE_LOG', u'MERGE_DEBUG_CONSOLE_LOG_TO_WORKSHEET')
         p_create_log = getattr(cw, 'P_MERGE_CREATE_LOG_SHEET', u'MERGE_CREATE_LOG_SHEET')
@@ -1213,6 +1217,10 @@ def _build_wizard_catalog():
         p_xml_dt_formats = u'MERGE_XML_DATETIME_FORMATS'
         p_src_subfolders = u'MERGE_SOURCE_VIEW_SUBFOLDERS'
         p_src_exclude = u'MERGE_SOURCE_EXCLUDE_MASK'
+        p_precheck = u'Предварительный_анализ'
+        p_src_temp_copy = u'Копировать_Источники_В_Temp'
+        p_src_temp_dir = u'Папка_Temp_Источников'
+        p_src_temp_keep = u'Хранить_Temp_Источников'
         p_debug = u'MERGE_DEBUG'
         p_debug_console = u'MERGE_DEBUG_CONSOLE_LOG_TO_WORKSHEET'
         p_create_log = u'MERGE_CREATE_LOG_SHEET'
@@ -1264,7 +1272,7 @@ def _build_wizard_catalog():
             default = advanced_defaults.get(name, u'')
             return u'Расширенный параметр. Целое число в B.\nПустое B — значение по умолчанию из кода: %s.' % default
         return text
-    catalog = [{'name': _pw_cfg.P_MERGE_COMMENT, 'mode': 'text', 'multi_row': False, 'hint': _hint(_pw_cfg.P_MERGE_COMMENT)}, {'name': p_files, 'mode': 'files', 'multi_row': False, 'multi_column': True, 'hint': _hint(p_files)}, {'name': p_source_extra, 'mode': 'source_extra', 'multi_row': False, 'multi_column': True, 'hint': _hint(p_source_extra)}, {'name': p_pre_shell, 'mode': 'pre_shell', 'multi_row': False, 'hint': _hint(p_pre_shell), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'pre_shell'}, {'name': p_mode, 'mode': 'choice', 'choices': choice_mode, 'multi_row': False, 'hint': _hint(p_mode), 'inline_transfer': True, 'transfer_choices': choice_transfer}, {'name': p_sheets, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_sheets), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'sheets_include_filter', 'col_c_keep_b': True}, {'name': p_columns, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_columns), 'col_c_keep_b': True}, {'name': p_start_row, 'mode': 'number', 'multi_row': False, 'hint': _hint(p_start_row)}, {'name': p_start_col, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_start_col)}, {'name': p_row_count, 'mode': 'number', 'multi_row': False, 'hint': _hint(p_row_count)}, {'name': p_col_count, 'mode': 'number', 'multi_row': False, 'hint': _hint(p_col_count)}, {'name': p_header, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_header), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'header_row', 'col_c_keep_b': True}, {'name': p_path, 'mode': 'choice', 'choices': choice_path, 'multi_row': False, 'hint': _hint(p_path)}, {'name': p_dt, 'mode': 'choice', 'choices': choice_dt, 'multi_row': False, 'hint': _hint(p_dt)}, {'name': p_dt_legacy, 'mode': 'choice', 'choices': choice_dt, 'multi_row': False, 'hint': _hint(p_dt_legacy)}, {'name': p_transfer, 'mode': 'choice', 'choices': choice_transfer, 'multi_row': False, 'hint': _hint(p_transfer)}, {'name': p_xml_convert, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_xml_convert)}, {'name': p_xml_dt_formats, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_xml_dt_formats)}, {'name': p_src_subfolders, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_src_subfolders)}, {'name': p_src_exclude, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_src_exclude)}, {'name': p_debug, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_debug)}, {'name': p_debug_console, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_debug_console)}, {'name': p_create_log, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_create_log)}, {'name': p_do_empty, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_do_empty)}, {'name': p_undelete, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_undelete), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'sheets_undelete_filter', 'col_c_keep_b': True}, {'name': p_force_delete, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_force_delete), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'sheets_force_delete_filter', 'col_c_keep_b': True}, {'name': p_skip_rows, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_skip_rows), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'skip_source_rows'}, {'name': p_delete_top, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_delete_top), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'delete_top_rows'}, {'name': p_copy_auto_trim, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_copy_auto_trim)}, {'name': p_paste_formats, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_paste_formats)}, {'name': p_autofilter, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_autofilter), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'sheet_list_fn', 'col_c_fn_key': u'автофильтр'}, {'name': p_freeze, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_freeze), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'sheet_list_fn', 'col_c_fn_key': u'закрепить_заголовок'}, {'name': p_progress, 'mode': 'choice', 'choices': choice_progress, 'multi_row': False, 'hint': _hint(p_progress)}, {'name': p_pp_range, 'mode': 'postprocess_range', 'choices': pp_range_choices, 'rest_hints': pp_range_rest, 'multi_row': True, 'hint': _hint(p_pp_range)}, {'name': p_pp_row, 'mode': 'postprocess_row', 'choices': pp_row_choices, 'rest_hints': pp_row_rest, 'multi_row': True, 'hint': _hint(p_pp_row)}, {'name': p_pp_xml, 'mode': 'postprocess_range', 'choices': pp_xml_choices, 'rest_hints': pp_xml_rest, 'multi_row': True, 'hint': _hint(p_pp_xml)}, {'name': p_final, 'mode': 'postprocess_range', 'choices': final_choices, 'rest_hints': final_rest, 'multi_row': True, 'hint': _hint(p_final)}, {'name': p_vlookup, 'mode': 'vlookup', 'multi_row': True, 'hint': _hint(p_vlookup)}, {'name': p_merge_sheets, 'mode': 'merge_sheets', 'multi_row': True, 'hint': u'Объединить несколько листов в один. JSON в колонке C (sheets, dest_sheet, header_row, with_formatting).'}, {'name': p_split_sheets, 'mode': 'split_sheets', 'multi_row': True, 'hint': u'Разделить листы (заглушка). JSON в C или пусто.'}, {'name': p_cell, 'mode': 'cell_to_column', 'multi_row': True, 'hint': _hint(p_cell), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'cell_to_column'}, {'name': p_var_map, 'mode': 'cell_to_column', 'multi_row': True, 'hint': _hint(p_var_map), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'add_to_variables_map'}, {'name': p_manual_var, 'mode': 'text', 'multi_row': True, 'hint': _hint(p_manual_var), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'manual_variable_input', 'col_c_keep_b': True}]
+    catalog = [{'name': _pw_cfg.P_MERGE_COMMENT, 'mode': 'text', 'multi_row': False, 'hint': _hint(_pw_cfg.P_MERGE_COMMENT)}, {'name': p_files, 'mode': 'files', 'multi_row': False, 'multi_column': True, 'hint': _hint(p_files)}, {'name': p_source_extra, 'mode': 'source_extra', 'multi_row': False, 'multi_column': True, 'hint': _hint(p_source_extra)}, {'name': p_pre_shell, 'mode': 'pre_shell', 'multi_row': False, 'hint': _hint(p_pre_shell), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'pre_shell'}, {'name': p_mode, 'mode': 'choice', 'choices': choice_mode, 'multi_row': False, 'hint': _hint(p_mode), 'inline_transfer': True, 'transfer_choices': choice_transfer}, {'name': p_sheets, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_sheets), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'sheets_include_filter', 'col_c_keep_b': True}, {'name': p_columns, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_columns), 'col_c_keep_b': True}, {'name': p_start_row, 'mode': 'number', 'multi_row': False, 'hint': _hint(p_start_row)}, {'name': p_start_col, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_start_col)}, {'name': p_row_count, 'mode': 'number', 'multi_row': False, 'hint': _hint(p_row_count)}, {'name': p_col_count, 'mode': 'number', 'multi_row': False, 'hint': _hint(p_col_count)}, {'name': p_header, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_header), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'header_row', 'col_c_keep_b': True}, {'name': p_path, 'mode': 'choice', 'choices': choice_path, 'multi_row': False, 'hint': _hint(p_path)}, {'name': p_dt, 'mode': 'choice', 'choices': choice_dt, 'multi_row': False, 'hint': _hint(p_dt)}, {'name': p_dt_legacy, 'mode': 'choice', 'choices': choice_dt, 'multi_row': False, 'hint': _hint(p_dt_legacy)}, {'name': p_transfer, 'mode': 'choice', 'choices': choice_transfer, 'multi_row': False, 'hint': _hint(p_transfer)}, {'name': p_xml_convert, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_xml_convert)}, {'name': p_xml_dt_formats, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_xml_dt_formats)}, {'name': p_src_subfolders, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_src_subfolders)}, {'name': p_src_exclude, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_src_exclude)}, {'name': p_precheck, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_precheck)}, {'name': p_src_temp_copy, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_src_temp_copy)}, {'name': p_src_temp_dir, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_src_temp_dir)}, {'name': p_src_temp_keep, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_src_temp_keep)}, {'name': p_debug, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_debug)}, {'name': p_debug_console, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_debug_console)}, {'name': p_create_log, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_create_log)}, {'name': p_do_empty, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_do_empty)}, {'name': p_undelete, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_undelete), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'sheets_undelete_filter', 'col_c_keep_b': True}, {'name': p_force_delete, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_force_delete), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'sheets_force_delete_filter', 'col_c_keep_b': True}, {'name': p_skip_rows, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_skip_rows), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'skip_source_rows'}, {'name': p_delete_top, 'mode': 'text', 'multi_row': False, 'hint': _hint(p_delete_top), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'delete_top_rows'}, {'name': p_copy_auto_trim, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_copy_auto_trim)}, {'name': p_paste_formats, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_paste_formats)}, {'name': p_autofilter, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_autofilter), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'sheet_list_fn', 'col_c_fn_key': u'автофильтр'}, {'name': p_freeze, 'mode': 'choice', 'choices': choice_bool, 'multi_row': False, 'hint': _hint(p_freeze), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'sheet_list_fn', 'col_c_fn_key': u'закрепить_заголовок'}, {'name': p_progress, 'mode': 'choice', 'choices': choice_progress, 'multi_row': False, 'hint': _hint(p_progress)}, {'name': p_pp_range, 'mode': 'postprocess_range', 'choices': pp_range_choices, 'rest_hints': pp_range_rest, 'multi_row': True, 'hint': _hint(p_pp_range)}, {'name': p_pp_row, 'mode': 'postprocess_row', 'choices': pp_row_choices, 'rest_hints': pp_row_rest, 'multi_row': True, 'hint': _hint(p_pp_row)}, {'name': p_pp_xml, 'mode': 'postprocess_range', 'choices': pp_xml_choices, 'rest_hints': pp_xml_rest, 'multi_row': True, 'hint': _hint(p_pp_xml)}, {'name': p_final, 'mode': 'postprocess_range', 'choices': final_choices, 'rest_hints': final_rest, 'multi_row': True, 'hint': _hint(p_final)}, {'name': p_vlookup, 'mode': 'vlookup', 'multi_row': True, 'hint': _hint(p_vlookup)}, {'name': p_merge_sheets, 'mode': 'merge_sheets', 'multi_row': True, 'hint': u'Объединить несколько листов в один. JSON в колонке C (sheets, dest_sheet, header_row, with_formatting).'}, {'name': p_split_sheets, 'mode': 'split_sheets', 'multi_row': True, 'hint': u'Разделить листы (заглушка). JSON в C или пусто.'}, {'name': p_cell, 'mode': 'cell_to_column', 'multi_row': True, 'hint': _hint(p_cell), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'cell_to_column'}, {'name': p_var_map, 'mode': 'cell_to_column', 'multi_row': True, 'hint': _hint(p_var_map), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'add_to_variables_map'}, {'name': p_manual_var, 'mode': 'text', 'multi_row': True, 'hint': _hint(p_manual_var), 'col_c_subdialog': True, 'col_c_subdialog_kind': 'manual_variable_input', 'col_c_keep_b': True}]
     for adv in advanced:
         catalog.append({'name': adv, 'mode': 'number', 'multi_row': False, 'hint': _hint(adv)})
     return catalog
@@ -8919,6 +8927,14 @@ def _wizard_dlg_add_checkbox(dm, name, label, x, y, w, h):
     chk.PositionY = y
     chk.Width = w
     chk.Height = h
+    if unicode(name or u'') == u'JsonChk':
+        # «Сохранять как JSON» не показывается: вывод всегда в JSON (состояние — по умолчанию).
+        try:
+            chk.EnableVisible = False
+        except Exception:
+            chk.PositionY = int(y) + 30000
+            chk.Width = 1
+            chk.Height = 1
     dm.insertByName(name, chk)
     _wizard_dlg_raise_control(dm, name)
     return chk
@@ -11829,6 +11845,7 @@ def _show_sheet_block_form_dialog(parent_dialog, fn_key, initial_text, doc=None,
     field_types = {}
     field_col_pick_btns = {}
     field_col_pick_from_headers = set()
+    field_col_pick_from_source = set()
     # columns_pick с источником заголовков в другом поле формы
     # ("headers_sheet_field": "source_sheet"): fid -> id поля-листа.
     field_col_pick_sheet_fields = {}
@@ -11975,6 +11992,8 @@ def _show_sheet_block_form_dialog(parent_dialog, fn_key, initial_text, doc=None,
                 use_headers = not bool(fld.get('choices'))
             if use_headers or src_field:
                 field_col_pick_from_headers.add(fid)
+            if fld.get('headers_from_source'):
+                field_col_pick_from_source.add(fid)
             if fld.get('plain_tokens') or fid == 'choices':
                 field_plain_token_picks.add(fid)
         elif ftype == 'lambda_pick':
@@ -12666,6 +12685,34 @@ def _show_sheet_block_form_dialog(parent_dialog, fn_key, initial_text, doc=None,
             except Exception:
                 pass
 
+    def _columns_pick_names_from_source_file(fid):
+        """Заголовки листа файла-источника («Файлы-Источники» + поле «Лист»)."""
+        sheet_name = u''
+        try:
+            sheet_name = _inner_dialog_sheet_text(sheet_ed)
+        except Exception:
+            sheet_name = u''
+        if not unicode(sheet_name or u'').strip():
+            bi = form_block_index[0]
+            blk = norm_blocks[bi] if 0 <= bi < len(norm_blocks) else {}
+            try:
+                sheet_name = _block_field_to_text(blk, u'sheet', fn_key=fn_key)
+            except Exception:
+                sheet_name = u''
+        path = u''
+        try:
+            psheet = _find_param_sheet(doc)
+            if psheet is not None:
+                path = _sheets_wizard_source_path_for_col(psheet, 1, doc=doc)
+        except Exception:
+            path = u''
+        if unicode(path or u'').strip() == u'':
+            return ()
+        try:
+            return tuple(_sheet_block_source_file_headers(path, sheet_name) or ())
+        except Exception:
+            return ()
+
     def _columns_pick_names_from_field_sheet(fid):
         """Заголовки с листа, указанного в поле-источнике (headers_sheet_field)."""
         src_field = field_col_pick_sheet_fields.get(fid)
@@ -12719,7 +12766,9 @@ def _show_sheet_block_form_dialog(parent_dialog, fn_key, initial_text, doc=None,
         except Exception:
             names = []
         for fid in field_col_pick_btns:
-            if fid in field_col_pick_sheet_fields:
+            if fid in field_col_pick_from_source:
+                names_t = _columns_pick_names_from_source_file(fid) or tuple(names)
+            elif fid in field_col_pick_sheet_fields:
                 names_t = _columns_pick_names_from_field_sheet(fid) or tuple(names)
             elif fid in field_col_pick_from_headers:
                 names_t = tuple(names)
@@ -16984,6 +17033,51 @@ def _columns_wizard_list_header_names(source_path, doc=None):
         except Exception:
             pass
     return []
+
+
+def _sheet_block_source_file_headers(source_path, sheet_name=u''):
+    """Заголовки столбцов листа файла-источника (без UNO; ODS/XLSX/XLSM)."""
+    path = unicode(source_path or u'').strip()
+    if path == u'' or not os.path.isfile(path):
+        return []
+    sheet_index = 0
+    name = unicode(sheet_name or u'').strip()
+    if name != u'':
+        try:
+            from libre_macros_book_source_lib import book_source_sheet_names
+            names = [unicode(n).strip() for n in (book_source_sheet_names(path) or [])]
+            nm = name.casefold()
+            nm_short = re.sub(u'^[0-9]+_', u'', nm)
+            idx = -1
+            for i, n in enumerate(names):
+                nn = unicode(n).strip().casefold()
+                nn_short = re.sub(u'^[0-9]+_', u'', nn)
+                if nn == nm or nn_short == nm or nn == nm_short:
+                    idx = i
+                    break
+            if idx >= 0:
+                sheet_index = idx
+        except Exception:
+            sheet_index = 0
+    try:
+        from libre_macros_direct_lib import (
+            _is_ods, _is_xlsx, _is_xlsm,
+            _ods_read_sheet_headers, _xlsx_read_sheet_headers,
+        )
+        if _is_ods(path):
+            headers = _ods_read_sheet_headers(path, sheet_index, 0, 0, None) or []
+        elif _is_xlsx(path) or _is_xlsm(path):
+            headers = _xlsx_read_sheet_headers(path, sheet_index, 0, 0, None) or []
+        else:
+            return []
+    except Exception:
+        return []
+    out = []
+    for h in headers:
+        t = unicode(h or u'').strip()
+        if t != u'':
+            out.append(t)
+    return out
 
 
 def show_columns_pick_rename_dialog(parent_dialog=None, initial_text=u'', doc=None, source_path=u''):

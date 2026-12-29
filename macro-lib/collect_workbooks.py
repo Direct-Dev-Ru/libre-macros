@@ -320,6 +320,15 @@ MERGE_PASTE_FORMATS (опционально; флаг)
   MERGE_ROW_POSTPROCESS_MAX_ROWS — выше этого числа строк row-постобработка пропускается (200000).
   MERGE_FORMATTING_MAX_ROWS — выше этого числа строк пропускается автоформатирование (200000).
 
+  Предварительный_анализ — Да (по умолчанию) / Нет. Нет — пропустить проверку наличия
+  файлов-источников; вместо сводки подтверждения — предупреждение «результат не
+  гарантирован»; отсутствующие файлы дают «Файл не открыт» и предупреждение в итог.
+  Копировать_Источники_В_Temp — Да/Нет (по умолчанию Нет): перед анализом и сводкой все
+  файлы-источники упаковываются в ZIP и разворачиваются во временный каталог; сбор
+  читает локальные копии (оригиналы не изменяются; «эта_книга» не копируется).
+  Папка_Temp_Источников — каталог ZIP и копий (пусто — системный temp).
+  Хранить_Temp_Источников — Да/Нет (по умолчанию Нет): не удалять копии после сбора.
+
   Автофильтр_результата — Да/Нет (по умолчанию Нет): автофильтр на листе результата.
   Закрепить_заголовок — Да/Нет (по умолчанию Да): freeze panes строки заголовков.
   Для обоих: регистр не важен; также +/-, 1/0, true/false, yes/no, истина/ложь.
@@ -362,6 +371,8 @@ MERGE_PASTE_FORMATS (опционально; флаг)
 Нет файлов в списке; файл не найден; для файла N смешаны типы в «Листы» или «Столбцы»;
 неизвестный «Режим». Проблемы при копировании (файл не открылся, нет листа/столбцов) —
 в журнал и в список предупреждений итога, сбор по остальным продолжается где возможно.
+При «Предварительный_анализ» = Нет проверка наличия файлов пропускается: отсутствующие
+файлы проходят как обычные проблемы копирования.
 
 Порядок этапов на листе результата
 ----------------------------------
@@ -418,7 +429,7 @@ def _cw_get(name, default=None):
     return getattr(_cw_cfg, name, default)
 
 
-MACRO_VERSION = "3.10.801"
+MACRO_VERSION = "3.10.802"
 def get_user_scripts_path():
     ctx = uno.getComponentContext()
     path_sub = ctx.ServiceManager.createInstanceWithContext('com.sun.star.util.PathSubstitution', ctx)
@@ -7408,6 +7419,9 @@ def _merge_build_run_summary(settings):
             lines.append('  %s' % line.rstrip())
     lines.append('')
     lines.extend(['Режим: %s' % _merge_mode_label(settings.get('mode')), 'Файлов-источников: %d' % len(files)])
+    temp_run_dir = str(_cw_get('_MERGE_SOURCE_TEMP_RUN_DIR', '') or '')
+    if temp_run_dir != '':
+        lines.append('Копия источников (temp): %s' % temp_run_dir)
     transfer = settings.get('data_transfer_mode', _cw_cfg.MERGE_TRANSFER_DEFAULT)
     if settings.get('mode') in (_cw_cfg.MERGE_MODE_ONE, _cw_cfg.MERGE_MODE_MANY):
         lines.append('Способ переноса: %s' % _merge_data_transfer_mode_label(transfer))
@@ -7860,7 +7874,10 @@ def merge_ui_dialog_confirm_run(doc, settings):
         doc = get_run_target_doc()
     current_settings = settings
     try:
-        summary = _merge_build_run_summary(current_settings)
+        if not bool(_cw_get('MERGE_SOURCE_PRECHECK', True)):
+            summary = 'Предварительный анализ источников отключен.\nЕсли исходные файлы отсутствуют или недоступны, результат не гарантирован.'
+        else:
+            summary = _merge_build_run_summary(current_settings)
         param_nm = ''
         try:
             param_nm = str((current_settings or {}).get('param_sheet') or '').strip()
@@ -8094,7 +8111,7 @@ def apply_merge_flag_settings_from_table(table):
                 if t:
                     parts.append(t)
             return parts if parts else None
-    flag_specs = ((_cw_cfg.P_MERGE_RESULT_AUTOFILTER, 'MERGE_RESULT_AUTOFILTER', _merge_parse_bool_param), (_cw_cfg.P_MERGE_FREEZE_HEADER, 'MERGE_FREEZE_HEADER', _merge_parse_bool_param), (_cw_cfg.P_MERGE_PROGRESS_UI, 'MERGE_PROGRESS_UI_MODE', _merge_parse_progress_ui_mode), (_cw_cfg.P_MERGE_DEBUG, 'MERGE_DEBUG', _merge_parse_bool_param), (_cw_cfg.P_MERGE_DEBUG_CONSOLE_LOG, 'MERGE_DEBUG_CONSOLE_LOG_TO_WORKSHEET', _merge_parse_bool_param), (_cw_cfg.P_MERGE_CREATE_LOG_SHEET, 'MERGE_CREATE_LOG_SHEET', _merge_parse_bool_param), (_cw_cfg.P_MERGE_DO_EMPTY_SHEETS, 'MERGE_DO_EMPTY_SHEETS', _merge_parse_bool_param), (_cw_cfg.P_MERGE_XML_CONVERT_TO_NUMBERS, 'MERGE_XML_CONVERT_TO_NUMBERS', _merge_parse_bool_param), (_cw_cfg.P_MERGE_XML_DATETIME_FORMATS, 'MERGE_XML_DATETIME_FORMATS', lambda raw, _default: str(raw or '').strip()), (_cw_cfg.P_MERGE_SOURCE_VIEW_SUBFOLDERS, 'MERGE_SOURCE_VIEW_SUBFOLDERS', _merge_parse_bool_param), (_cw_cfg.P_MERGE_SOURCE_EXCLUDE_MASK, 'MERGE_SOURCE_EXCLUDE_MASK', lambda raw, _default: str(raw or '').strip()), ('MERGE_CONFIRM_DELETION_OF_SHEETS', 'MERGE_CONFIRM_DELETION_OF_SHEETS', _merge_parse_bool_param), (_cw_cfg.P_MERGE_COPY_AUTO_TRIM, 'MERGE_COPY_AUTO_TRIM', _merge_parse_bool_param), (_cw_cfg.P_MERGE_PASTE_FORMATS, 'MERGE_PASTE_FORMATS', _merge_parse_bool_param))
+    flag_specs = ((_cw_cfg.P_MERGE_RESULT_AUTOFILTER, 'MERGE_RESULT_AUTOFILTER', _merge_parse_bool_param), (_cw_cfg.P_MERGE_FREEZE_HEADER, 'MERGE_FREEZE_HEADER', _merge_parse_bool_param), (_cw_cfg.P_MERGE_PROGRESS_UI, 'MERGE_PROGRESS_UI_MODE', _merge_parse_progress_ui_mode), (_cw_cfg.P_MERGE_DEBUG, 'MERGE_DEBUG', _merge_parse_bool_param), (_cw_cfg.P_MERGE_DEBUG_CONSOLE_LOG, 'MERGE_DEBUG_CONSOLE_LOG_TO_WORKSHEET', _merge_parse_bool_param), (_cw_cfg.P_MERGE_CREATE_LOG_SHEET, 'MERGE_CREATE_LOG_SHEET', _merge_parse_bool_param), (_cw_cfg.P_MERGE_DO_EMPTY_SHEETS, 'MERGE_DO_EMPTY_SHEETS', _merge_parse_bool_param), (_cw_cfg.P_MERGE_XML_CONVERT_TO_NUMBERS, 'MERGE_XML_CONVERT_TO_NUMBERS', _merge_parse_bool_param), (_cw_cfg.P_MERGE_XML_DATETIME_FORMATS, 'MERGE_XML_DATETIME_FORMATS', lambda raw, _default: str(raw or '').strip()), (_cw_cfg.P_MERGE_SOURCE_VIEW_SUBFOLDERS, 'MERGE_SOURCE_VIEW_SUBFOLDERS', _merge_parse_bool_param), (_cw_cfg.P_MERGE_SOURCE_EXCLUDE_MASK, 'MERGE_SOURCE_EXCLUDE_MASK', lambda raw, _default: str(raw or '').strip()), (_cw_cfg.P_MERGE_SOURCE_PRECHECK, 'MERGE_SOURCE_PRECHECK', _merge_parse_bool_param), (_cw_cfg.P_MERGE_SOURCE_TEMP_COPY, 'MERGE_SOURCE_TEMP_COPY', _merge_parse_bool_param), (_cw_cfg.P_MERGE_SOURCE_TEMP_DIR, 'MERGE_SOURCE_TEMP_DIR', lambda raw, _default: str(raw or '').strip()), (_cw_cfg.P_MERGE_SOURCE_TEMP_KEEP, 'MERGE_SOURCE_TEMP_KEEP', _merge_parse_bool_param), ('MERGE_CONFIRM_DELETION_OF_SHEETS', 'MERGE_CONFIRM_DELETION_OF_SHEETS', _merge_parse_bool_param), (_cw_cfg.P_MERGE_COPY_AUTO_TRIM, 'MERGE_COPY_AUTO_TRIM', _merge_parse_bool_param), (_cw_cfg.P_MERGE_PASTE_FORMATS, 'MERGE_PASTE_FORMATS', _merge_parse_bool_param))
     for param_name, global_key, parser in flag_specs:
         default = _cw_cfg.MERGE_FLAG_DEFAULTS[global_key]
         raw = str(first_value(table, param_name, '')).strip()
@@ -14127,6 +14144,7 @@ def open_source(path, writable=False, sheet_specs=None, source_extra=None):
     """
     raw_path = str(path).strip()
     load_path = _merge_normalize_source_path_input(raw_path)
+    load_path = _merge_source_open_path(load_path)
     url = None
     if _merge_is_remote_url_path(load_path):
         url = load_path
@@ -22124,7 +22142,7 @@ def _merge_resolve_book_read_path(fpath, tmp_paths):
         from libre_macros_book_source_lib import book_source_file_kind, book_source_normalize_local_path
     except Exception:
         return (None, u'')
-    p = book_source_normalize_local_path(fpath)
+    p = book_source_normalize_local_path(_merge_source_open_path(fpath))
     if p == u'' or not os.path.isfile(p):
         return (None, u'')
     kind = book_source_file_kind(p)
@@ -22587,7 +22605,7 @@ def _merge_load_csv_source_matrix(doc, fpath, fi, col_map_items=None):
     _merge_csv_console_log(u'файл=%s delim=%r encoding=%r' % (fpath, delim, encoding))
     t_read = time.time()
     try:
-        headers, data_rows = csv_source_read_rows(fpath, delimiter=delim, encoding=encoding)
+        headers, data_rows = csv_source_read_rows(_merge_source_open_path(fpath), delimiter=delim, encoding=encoding)
     except Exception as err:
         _merge_csv_console_log(u'ошибка чтения: %s' % err)
         return (None, None)
@@ -24908,7 +24926,161 @@ def merge_run_pre_shell_from_doc(doc):
         pass
     return None
 
-def parse_collect_settings(doc, validate_sources=True, interactive_manual=True):
+def _merge_source_lnc_target(path):
+    """Если path — текстовая ссылка .lnc, вернуть путь из первой строки (иначе path)."""
+    try:
+        p = str(path or '').strip()
+        if p.lower().endswith('.lnc') and os.path.isfile(p):
+            with open(p, 'rb') as fh:
+                raw = fh.readline()
+            target = raw.decode('utf-8', 'ignore').strip()
+            if target != '' and os.path.isfile(target):
+                return target
+    except Exception:
+        pass
+    return path
+
+def _merge_source_open_path(path):
+    """Путь для чтения файла-источника: temp-копия из карты подмены или как есть."""
+    mapping = getattr(_cw_cfg, '_MERGE_SOURCE_TEMP_OPEN_MAP', None)
+    if isinstance(mapping, dict) and mapping:
+        try:
+            mapped = mapping.get(os.path.abspath(str(path or '').strip()))
+        except Exception:
+            mapped = None
+        if mapped:
+            return _merge_source_lnc_target(mapped)
+    return _merge_source_lnc_target(path)
+
+def _merge_source_temp_base_dir():
+    """Каталог ZIP и temp-копий источников: «Папка_Temp_Источников» или системный temp."""
+    import tempfile
+    raw = str(_cw_get('MERGE_SOURCE_TEMP_DIR', '') or '').strip()
+    if raw == '':
+        return tempfile.gettempdir()
+    raw = os.path.abspath(os.path.expanduser(raw))
+    if not os.path.isdir(raw):
+        try:
+            os.makedirs(raw)
+        except Exception:
+            return ''
+    return raw
+
+def _merge_copy_source_files_to_temp(files, is_current_book_flags=None):
+    """
+    «Копировать_Источники_В_Temp»: упаковать файлы-источники в один ZIP
+    и развернуть во временный каталог; чтение источников идёт по локальным
+    копиям (карта _MERGE_SOURCE_TEMP_OPEN_MAP: оригинальный путь → temp-копия).
+    Повторные вхождения того же файла не дублируются: в temp пишется
+    текстовая ссылка «<имя>.lnc» с путём к первой копии.
+
+    Возвращает (err_text, problems, copied_count, run_dir, lnc_count).
+    """
+    import tempfile
+    import zipfile
+    flags = is_current_book_flags or []
+    problems = []
+    _cw_set('_MERGE_SOURCE_TEMP_OPEN_MAP', {})
+    _cw_set('_MERGE_SOURCE_TEMP_RUN_DIR', '')
+    _cw_set('_MERGE_SOURCE_TEMP_ARCHIVE', '')
+    base_dir = _merge_source_temp_base_dir()
+    if base_dir == '' or not os.path.isdir(base_dir):
+        return ('Копировать_Источники_В_Temp: каталог temp недоступен (Папка_Temp_Источников).', problems, 0, '')
+    zip_path = ''
+    run_dir = ''
+    staged = {}
+    dups = []
+    try:
+        fd, zip_path = tempfile.mkstemp(prefix='lm_sources_', suffix='.zip', dir=base_dir)
+        os.close(fd)
+        _cw_set('_MERGE_SOURCE_TEMP_ARCHIVE', zip_path)
+        with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_STORED, allowZip64=True) as zf:
+            fi = 0
+            while fi < len(files):
+                is_curr = bool(flags[fi]) if fi < len(flags) else False
+                fpath = str(files[fi] or '').strip()
+                fi = fi + 1
+                if is_curr or fpath == '' or _merge_is_remote_url_path(fpath):
+                    continue
+                abspath = os.path.abspath(fpath)
+                if not os.path.isfile(abspath):
+                    problems.append('не найден файл: %s' % fpath)
+                    continue
+                if abspath in staged:
+                    dups.append((abspath, 'src_%03d/%s.lnc' % (len(staged) + len(dups) + 1, os.path.basename(abspath))))
+                    continue
+                arcname = 'src_%03d/%s' % (len(staged) + len(dups) + 1, os.path.basename(abspath))
+                zf.write(abspath, arcname)
+                staged[abspath] = (arcname, os.path.getmtime(abspath))
+        if len(staged) == 0:
+            _merge_cleanup_source_temp_copies()
+            return ('', problems, 0, '', 0)
+        run_dir = tempfile.mkdtemp(prefix='lm_src_', dir=base_dir)
+        _cw_set('_MERGE_SOURCE_TEMP_RUN_DIR', run_dir)
+        with zipfile.ZipFile(zip_path, 'r') as zf:
+            zf.extractall(run_dir)
+        open_map = {}
+        for abspath, entry in staged.items():
+            arcname = entry[0]
+            mtime = entry[1]
+            out_path = os.path.join(run_dir, arcname)
+            if not os.path.isfile(out_path):
+                problems.append('не развернулась копия: %s' % abspath)
+                continue
+            try:
+                os.utime(out_path, (mtime, mtime))
+            except Exception:
+                pass
+            open_map[abspath] = out_path
+        for dpath, stub_arc in dups:
+            target = open_map.get(dpath) or os.path.join(run_dir, staged.get(dpath, ('', ''))[0])
+            if target == '' or not os.path.isfile(target):
+                continue
+            stub_path = os.path.join(run_dir, stub_arc)
+            try:
+                stub_dir = os.path.dirname(stub_path)
+                if stub_dir != '' and not os.path.isdir(stub_dir):
+                    os.makedirs(stub_dir)
+                with open(stub_path, 'wb') as fh:
+                    fh.write(target.encode('utf-8'))
+            except Exception as err:
+                problems.append('не создана ссылка .lnc для %s: %s' % (dpath, err))
+                continue
+            open_map[dpath] = target
+        _cw_set('_MERGE_SOURCE_TEMP_OPEN_MAP', open_map)
+        return ('', problems, len(open_map), run_dir, len(dups))
+    except Exception as err:
+        _merge_cleanup_source_temp_copies()
+        return ('Копировать_Источники_В_Temp: %s' % err, problems, 0, '', 0)
+
+def _merge_cleanup_source_temp_copies(doc=None):
+    """Удалить ZIP и temp-копии источников запуска (кроме Хранить_Temp_Источники)."""
+    try:
+        import shutil
+        run_dir = str(_cw_get('_MERGE_SOURCE_TEMP_RUN_DIR', '') or '')
+        zip_path = str(_cw_get('_MERGE_SOURCE_TEMP_ARCHIVE', '') or '')
+        _cw_set('_MERGE_SOURCE_TEMP_OPEN_MAP', {})
+        _cw_set('_MERGE_SOURCE_TEMP_RUN_DIR', '')
+        _cw_set('_MERGE_SOURCE_TEMP_ARCHIVE', '')
+        if run_dir == '' and zip_path == '':
+            return
+        if bool(_cw_get('MERGE_SOURCE_TEMP_KEEP', False)):
+            try:
+                append_collect_log(doc, '', '', '', '', 'настройка', 'Копировать_Источники_В_Temp: копии сохранены: %s' % run_dir)
+            except Exception:
+                pass
+            return
+        if run_dir != '' and os.path.isdir(run_dir):
+            shutil.rmtree(run_dir, ignore_errors=True)
+        if zip_path != '' and os.path.isfile(zip_path):
+            try:
+                os.unlink(zip_path)
+            except Exception:
+                pass
+    except Exception as err:
+        merge_debug('source_temp', 'cleanup: %s' % err)
+
+def parse_collect_settings(doc, validate_sources=True, interactive_manual=True, runtime_copy_sources=False):
     """
     Полная сборка настроек сбора из листа «Параметры_Объединения».
 
@@ -24920,6 +25092,8 @@ def parse_collect_settings(doc, validate_sources=True, interactive_manual=True):
         doc — книга результата.
         validate_sources — проверять наличие файлов по маскам.
         interactive_manual — показывать диалоги ручного ввода (False = prevalidate pack).
+        runtime_copy_sources — этап 2: упаковать источники в ZIP → temp
+            (если включён «Копировать_Источники_В_Temp»).
 
     Возвращает:
         (err_text, None) — фatalная ошибка до копирования;
@@ -24957,6 +25131,8 @@ def parse_collect_settings(doc, validate_sources=True, interactive_manual=True):
     table = read_param_table(doc)
     flag_applied, flag_warnings, merge_flags = apply_merge_flag_settings_from_table(table)
     advanced_applied, advanced_warnings = apply_merge_advanced_settings_from_table(table)
+    if validate_sources and not bool(_cw_get('MERGE_SOURCE_PRECHECK', True)):
+        validate_sources = False
     raw_files = _merge_param_row_sparse_values(doc, _cw_cfg.P_MERGE_FILES, min_cols=0)
     raw_files, inferred_source_cols = _merge_expand_sparse_source_files(doc, table, raw_files)
     doc_path = _merge_doc_system_path(doc)
@@ -24999,6 +25175,20 @@ def parse_collect_settings(doc, validate_sources=True, interactive_manual=True):
         current_book_path=doc_path,
         per_col_source_extra=per_col_source_extra,
     )
+    if runtime_copy_sources and bool(_cw_get('MERGE_SOURCE_TEMP_COPY', False)):
+        write_status_log(doc, 'Копирование источников во временный каталог…')
+        copy_err, copy_problems, copy_count, temp_run_dir, lnc_count = _merge_copy_source_files_to_temp(files, is_current_book_flags)
+        if copy_err:
+            return (copy_err, None)
+        if copy_count > 0:
+            if lnc_count > 0:
+                append_collect_log(doc, '', '', '', '', 'настройка', 'Копировать_Источники_В_Temp: %d файл(ов) → ZIP → %s (ссылок .lnc: %d)' % (copy_count, temp_run_dir, lnc_count))
+            else:
+                append_collect_log(doc, '', '', '', '', 'настройка', 'Копировать_Источники_В_Temp: %d файл(ов) → ZIP → %s' % (copy_count, temp_run_dir))
+        wi_copy = 0
+        while wi_copy < len(copy_problems):
+            append_collect_log(doc, '', '', '', '', 'предупреждение', 'Копировать_Источники_В_Temp: %s' % copy_problems[wi_copy])
+            wi_copy = wi_copy + 1
     if validate_sources and len(empty_globs) > 0:
         return ('По маске не найдено ни одного файла:\n' + '\n'.join(empty_globs), None)
     ok_manual2, manual_late = run_manual_variable_input_dialogs(
@@ -26836,10 +27026,13 @@ def collect_workbooks_run():
             doc,
             validate_sources=True,
             interactive_manual=not manual_done,
+            runtime_copy_sources=True,
         )
         if err:
             show_collect_error(err, doc)
             return False
+        if not bool(_cw_get('MERGE_SOURCE_PRECHECK', True)):
+            append_collect_log(doc, '', '', '', '', 'предупреждение', 'Предварительный анализ отключен: если исходных файлов нет, результат не гарантирован.')
         mode_for_msg = settings['mode']
         file_count = len(settings['files'])
         xml_direct = (settings or {}).get('data_transfer_mode') == _cw_cfg.MERGE_TRANSFER_XML_EXCEL_ODS
@@ -26973,6 +27166,7 @@ def collect_workbooks_run():
     finally:
         merge_debug('collect_workbooks_run', 'finally')
         close_all_open_sources()
+        _merge_cleanup_source_temp_copies(get_run_target_doc())
         target_doc = get_run_target_doc()
         if target_doc is not None:
             doc = target_doc

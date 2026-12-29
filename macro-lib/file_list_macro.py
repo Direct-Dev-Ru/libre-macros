@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-MACRO_VERSION = "3.10.801"
+MACRO_VERSION = "3.10.802"
 import json
 import os
 import sys

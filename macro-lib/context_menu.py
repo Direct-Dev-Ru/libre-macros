@@ -11,7 +11,7 @@ from __future__ import print_function
 Точка входа: setContextMenu().
 """
 
-MACRO_VERSION = "3.10.801"
+MACRO_VERSION = "3.10.802"
 import ast
 import os
 import sys

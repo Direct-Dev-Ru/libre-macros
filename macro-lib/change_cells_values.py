@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-MACRO_VERSION = "3.10.801"
+MACRO_VERSION = "3.10.802"
 from libre_macros_change_cells_values_lib import change_cells_values_entry as _entry
 
 
