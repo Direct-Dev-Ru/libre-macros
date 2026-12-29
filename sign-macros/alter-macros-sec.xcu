@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<oor:data xmlns:oor="http://openoffice.org/2001/registry"
+          xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <dependency file="main"/>
+
+  <oor:component-data oor:package="org.openoffice.Office"
+                      oor:name="Common">
+    <node oor:name="Security">
+      <node oor:name="Scripting">
+        <prop oor:name="MacroSecurityLevel"
+              oor:type="xs:int"
+              oor:op="fuse"
+              oor:finalized="true">
+          <value>3</value>
+        </prop>
+
+        <prop oor:name="SecureURL"
+            oor:type="oor:string-list"
+            oor:op="fuse"
+            oor:finalized="false">
+            <value>
+                <it>$(home)/Downloads/AlterOfficeTrusted/</it>
+                <it>$(home)/Documents/AlterOfficeTrusted/</it>                                
+            </value>
+        </prop>
+      </node>
+    </node>
+  </oor:component-data>
+</oor:data>

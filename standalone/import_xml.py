@@ -2,14 +2,16 @@
 """
 Макрос: импорт XML в активную книгу LibreOffice / AlterOffice Calc.
 
-Принципы разбора — как в collect_workbooks (libre_macros_xml_source_lib):
+Поддерживаемые форматы:
   - SpreadsheetML (Office 2003 XML)
-  - произвольный XML → плоская таблица (цепочки тегов в заголовках)
+  - произвольный XML → таблицы с цепочками тегов в заголовках
+  - вложенные повторяющиеся элементы → отдельные листы с полями родителя
+  - по запросу вложенные таблицы объединяются на одном листе с выравниванием по строкам
   - encoding из объявления XML
 
 Диалог: путь к .xml, имя листа выгрузки (пусто = новый / текущий пустой),
 опция «Текст → число/дата» (по умолчанию выкл.).
-Таблица оформляется как лист результата сбора по умолчанию:
+Таблицы оформляются по умолчанию:
   шрифт PT Sans 11, серый жирный заголовок, автоширина, закрепление,
   smart-table TableStyleLight1 (если поддерживается).
 
@@ -65,7 +67,7 @@ def _reset_log():
     del _Store.lines[:]
 
 
-# --- разбор XML (встроено из libre_macros_xml_source_lib) -------------------
+# --- разбор XML -------------------------------------------------------------
 
 def is_xml_source_path(path):
     p = unicode(path or u"").strip().lower()
@@ -151,6 +153,54 @@ def _parse_xml_root(path):
     raw = _read_xml_bytes(path)
     text = _decode_xml_bytes(raw)
     return ET.fromstring(text)
+
+
+def _xml_entry_choices(path):
+    p = unicode(path or u"").strip()
+    if p == u"" or not os.path.isfile(p):
+        return []
+    try:
+        root = _parse_xml_root(p)
+    except Exception:
+        return []
+
+    try:
+        ns = _spreadsheetml_ns(root)
+        worksheets = list(root.iter(u"{%s}Worksheet" % ns))
+        if worksheets:
+            choices = []
+            seen = set()
+            for worksheet in worksheets:
+                name = (
+                    worksheet.attrib.get(u"{%s}Name" % ns)
+                    or worksheet.attrib.get(u"Name")
+                    or u"Sheet1"
+                )
+                name = unicode(name)
+                if name not in seen:
+                    seen.add(name)
+                    choices.append(name)
+            return choices
+    except Exception:
+        pass
+
+    choices = []
+    seen = set()
+
+    def walk(elem, parent_path):
+        tag = _local_tag(elem.tag)
+        if tag == u"":
+            return
+        current_path = list(parent_path or []) + [tag]
+        spec = u"/".join(current_path)
+        if spec not in seen:
+            seen.add(spec)
+            choices.append(spec)
+        for child in list(elem):
+            walk(child, current_path)
+
+    walk(root, [])
+    return choices
 
 
 def _build_parent_map(root):
@@ -342,8 +392,22 @@ def _has_nested_record_groups(elem, path_tags):
     return False
 
 
+def _ancestor_tag_path(elem, root, pmap):
+    path = []
+    current = pmap.get(elem) if pmap else None
+    while current is not None:
+        tag = _local_tag(current.tag)
+        if tag:
+            path.append(tag)
+        if current is root:
+            break
+        current = pmap.get(current)
+    path.reverse()
+    return path
+
+
 def _ancestor_fields(elem, root, pmap):
-    """Предки с полным путём (только режим «Все» / без точки входа)."""
+    """Скалярные поля предков для передачи контекста вложенным записям."""
     ctx = _Store.OrderedDict()
     chain = []
     cur = pmap.get(elem) if pmap else None
@@ -444,9 +508,210 @@ def _rows_to_sheet(rows, sheet_name):
     return (unicode(sheet_name or u"XML"), headers, body)
 
 
-def _parse_hierarchical_xml_root(root, entry_specs=None):
+def _collect_scalar_tree_fields(elem, path_tags):
+    """Собрать атрибуты и скалярные потомки, пропуская вложенные таблицы."""
+    tag = _local_tag(elem.tag)
+    elem_path = list(path_tags or [])
+    if tag:
+        elem_path.append(tag)
+    prefix = _path_prefix(elem_path)
+    fields = _Store.OrderedDict()
+    if prefix:
+        for key, val in (elem.attrib or {}).items():
+            local_key = _local_tag(key)
+            if local_key:
+                fields[u"%s.%s" % (prefix, local_key)] = unicode(val)
+        children = list(elem)
+        if not children:
+            fields[prefix] = _cell_text(elem)
+            return fields
+        if elem.text and unicode(elem.text).strip():
+            fields[prefix] = unicode(elem.text).strip()
+
+    for child_tag, siblings in _group_by_tag(list(elem)).items():
+        if len(siblings) >= 2 and _siblings_carry_records(siblings, elem_path):
+            continue
+        for child in siblings:
+            fields.update(_collect_scalar_tree_fields(child, elem_path))
+    return fields
+
+
+def _unique_table_title(tag, parent_path, used_names):
+    base = (unicode(tag or u"XML"))[:31]
+    if base not in used_names:
+        used_names.add(base)
+        return base
+    parent = unicode(parent_path[-1] if parent_path else u"Nested")
+    candidate = (base[:20] + u"_" + parent[:10])[:31]
+    index = 2
+    while candidate in used_names:
+        suffix = u"_%d" % index
+        candidate = (base[:31 - len(suffix)] + suffix)
+        index += 1
+    used_names.add(candidate)
+    return candidate
+
+
+def _collect_nested_record_tables(elem, path_tags, inherited, tables, used_names):
+    context = _Store.OrderedDict(inherited or {})
+    context.update(_collect_scalar_tree_fields(elem, path_tags))
+    elem_path = list(path_tags or []) + [_local_tag(elem.tag)]
+
+    for child_tag, siblings in _group_by_tag(list(elem)).items():
+        child_path = elem_path + [child_tag]
+        if len(siblings) >= 2 and _siblings_carry_records(siblings, elem_path):
+            table_key = tuple(child_path)
+            if table_key not in tables:
+                title = _unique_table_title(_local_tag(elem.tag), elem_path[:-1], used_names)
+                tables[table_key] = (title, [])
+            rows = tables[table_key][1]
+            for record in siblings:
+                row = _Store.OrderedDict(context)
+                row.update(_collect_scalar_tree_fields(record, elem_path))
+                rows.append(row)
+                _collect_nested_record_tables(
+                    record, elem_path, row, tables, used_names
+                )
+        else:
+            for child in siblings:
+                _collect_nested_record_tables(
+                    child, elem_path, context, tables, used_names
+                )
+
+
+def _collect_top_record_groups(elem, path_tags, inherited, groups):
+    context = _Store.OrderedDict(inherited or {})
+    context.update(_collect_scalar_tree_fields(elem, path_tags))
+    elem_path = list(path_tags or []) + [_local_tag(elem.tag)]
+
+    for child_tag, siblings in _group_by_tag(list(elem)).items():
+        if len(siblings) >= 2 and _siblings_carry_records(siblings, elem_path):
+            groups.append((elem_path, child_tag, siblings, context))
+        else:
+            for child in siblings:
+                _collect_top_record_groups(child, elem_path, context, groups)
+
+
+def _expand_flat_record_children(selected_records, inherited):
+    groups = []
+    for elem, path_tags in selected_records:
+        _collect_top_record_groups(elem, path_tags, inherited, groups)
+    if not groups:
+        return [inherited]
+
+    row_count = max([len(group[2]) for group in groups] or [0])
+    rows = []
+    index = 0
+    while index < row_count:
+        row = _Store.OrderedDict(inherited)
+        nested_records = []
+        for parent_path, _tag, siblings, _context in groups:
+            if index < len(siblings):
+                record = siblings[index]
+                row.update(_collect_scalar_tree_fields(record, parent_path))
+                nested_records.append((record, parent_path))
+        rows.extend(_expand_flat_record_children(nested_records, row))
+        index += 1
+    return rows or [inherited]
+
+
+def _expand_flat_record(elem, path_tags, inherited):
+    base = _Store.OrderedDict(inherited or {})
+    base.update(_collect_scalar_tree_fields(elem, path_tags))
+    return _expand_flat_record_children([(elem, path_tags)], base)
+
+
+def _flatten_hierarchical_root(root):
+    groups = []
+    _collect_top_record_groups(root, [], _Store.OrderedDict(), groups)
+    if not groups:
+        return None
+
+    rows = []
+    sheet_name = _local_tag(root.tag) or u"XML"
+    if len(groups) == 1:
+        sheet_name = groups[0][0][-1] or sheet_name
+    for parent_path, _tag, siblings, parent_context in groups:
+        for record in siblings:
+            rows.extend(_expand_flat_record(record, parent_path, parent_context))
+    if not rows:
+        return None
+    return _rows_to_sheet(rows, sheet_name)
+
+
+def _collect_tables_for_entry_matches(matches, root, pmap):
+    tables = _Store.OrderedDict()
+    used_names = set()
+    record_groups = _Store.OrderedDict()
+
+    for match in matches:
+        if match is root:
+            _collect_nested_record_tables(
+                match, [], _Store.OrderedDict(), tables, used_names
+            )
+            continue
+        parent = pmap.get(match)
+        if parent is None:
+            continue
+        parent_path = _ancestor_tag_path(parent, root, pmap)
+        parent_tag = _local_tag(parent.tag)
+        if parent_tag:
+            parent_path.append(parent_tag)
+        record_tag = _local_tag(match.tag)
+        key = tuple(parent_path + [record_tag])
+        if key not in record_groups:
+            record_groups[key] = [parent_path, parent_tag, []]
+        record_groups[key][2].append(match)
+
+    for key, group in record_groups.items():
+        parent_path, parent_tag, records = group
+        record_tag = _local_tag(records[0].tag) if records else u""
+        is_record_group = (
+            len(records) >= 2
+            and _siblings_carry_records(records, parent_path)
+        )
+        if len(records) == 1:
+            own_fields = _collect_scalar_tree_fields(records[0], parent_path)
+            is_record_group = bool(own_fields) and _siblings_carry_records(
+                records, parent_path
+            )
+
+        if is_record_group and record_tag:
+            table_key = tuple(parent_path + [record_tag])
+            if table_key not in tables:
+                title = _unique_table_title(
+                    parent_tag, parent_path[:-1], used_names
+                )
+                tables[table_key] = (title, [])
+            rows = tables[table_key][1]
+            for record in records:
+                context = _ancestor_fields(record, root, pmap)
+                row = _Store.OrderedDict(context)
+                row.update(_collect_scalar_tree_fields(record, parent_path))
+                rows.append(row)
+                _collect_nested_record_tables(
+                    record, parent_path, row, tables, used_names
+                )
+        else:
+            for record in records:
+                _collect_nested_record_tables(
+                    record,
+                    parent_path,
+                    _ancestor_fields(record, root, pmap),
+                    tables,
+                    used_names,
+                )
+    return tables
+
+
+def _parse_hierarchical_xml_root(root, entry_specs=None, flatten_nested=False):
     pmap = _build_parent_map(root)
     specs = entry_specs
+    if flatten_nested and not specs:
+        flat_sheet = _flatten_hierarchical_root(root)
+        if flat_sheet is not None:
+            return [flat_sheet]
+
     if specs:
         sheets = []
         si = 0
@@ -459,15 +724,43 @@ def _parse_hierarchical_xml_root(root, entry_specs=None):
             matches = _find_elements_by_tag_path(root, parts)
             if not matches:
                 continue
+            if not flatten_nested:
+                tables = _collect_tables_for_entry_matches(matches, root, pmap)
+                if tables:
+                    for sheet_name, rows in tables.values():
+                        if rows:
+                            sheets.append(_rows_to_sheet(rows, sheet_name))
+                    continue
             all_rows = []
             mi = 0
             while mi < len(matches):
-                all_rows.extend(_collect_rows_from_entry(root, matches[mi], pmap))
+                match = matches[mi]
+                if flatten_nested:
+                    all_rows.extend(
+                        _expand_flat_record(
+                            match,
+                            _ancestor_tag_path(match, root, pmap),
+                            _ancestor_fields(match, root, pmap),
+                        )
+                    )
+                else:
+                    all_rows.extend(_collect_rows_from_entry(root, match, pmap))
                 mi = mi + 1
-            if not all_rows:
-                continue
-            sheets.append(_rows_to_sheet(all_rows, _entry_sheet_title(spec, parts)))
+            if all_rows:
+                sheets.append(_rows_to_sheet(all_rows, _entry_sheet_title(spec, parts)))
         return sheets
+
+    tables = _Store.OrderedDict()
+    _collect_nested_record_tables(
+        root, [], _Store.OrderedDict(), tables, set()
+    )
+    if tables:
+        sheets = []
+        for sheet_name, rows in tables.values():
+            if rows:
+                sheets.append(_rows_to_sheet(rows, sheet_name))
+        if sheets:
+            return sheets
 
     rows = _collect_hierarchical_rows(root, _Store.OrderedDict(), [], pmap)
     if not rows:
@@ -575,10 +868,11 @@ def _parse_hierarchical_xml(path, entry_specs=None):
     return _parse_hierarchical_xml_root(root, entry_specs)
 
 
-def xml_source_read_sheets(path, sheet_specs=None):
+def xml_source_read_sheets(path, sheet_specs=None, flatten_nested=False):
     """
     Прочитать XML → [(sheet_name, headers, rows), …].
     sheet_specs — значения «Листы» (точки входа xpath для generic XML).
+    flatten_nested объединяет вложенные записи на одном листе.
     """
     p = unicode(path or u"").strip()
     if p == u"" or not os.path.isfile(p):
@@ -595,7 +889,7 @@ def xml_source_read_sheets(path, sheet_specs=None):
     except Exception:
         pass
     try:
-        return _parse_hierarchical_xml_root(root, entry_specs)
+        return _parse_hierarchical_xml_root(root, entry_specs, flatten_nested)
     except Exception:
         return []
 
@@ -665,6 +959,47 @@ def _dlg_add_edit(dm, name, x, y, w, h):
     return edit
 
 
+def _dlg_add_combo(dm, name, x, y, w, h, choices=None):
+    combo = dm.createInstance("com.sun.star.awt.UnoControlComboBoxModel")
+    combo.Name = name
+    combo.PositionX = x
+    combo.PositionY = y
+    combo.Width = w
+    combo.Height = h
+    combo.Dropdown = True
+    combo.StringItemList = tuple(choices or ())
+    try:
+        combo.LineCount = 12
+        combo.Autocomplete = False
+        combo.ReadOnly = False
+    except Exception:
+        pass
+    try:
+        combo.Border = 1
+    except Exception:
+        pass
+    dm.insertByName(name, combo)
+    return combo
+
+
+def _refresh_entry_choices(dlg):
+    path = u""
+    try:
+        path = unicode(dlg.getControl("PathEd").getText() or u"").strip()
+    except Exception:
+        pass
+    choices = _xml_entry_choices(path)
+    try:
+        combo = dlg.getControl("EntryCb")
+        current = unicode(combo.getText() or u"")
+        combo.Model.StringItemList = tuple(choices)
+        if current:
+            combo.setText(current)
+    except Exception as err:
+        _log(u"точки входа: %s" % err)
+    return choices
+
+
 def _dlg_add_button(dm, name, label, x, y, w, h, push=0):
     btn = dm.createInstance("com.sun.star.awt.UnoControlButtonModel")
     btn.Name = name
@@ -684,8 +1019,80 @@ def _dlg_add_button(dm, name, label, x, y, w, h, push=0):
         except Exception:
             pass
     dm.insertByName(name, btn)
+    _dlg_raise_control(dm, name)
     return btn
 
+
+def _dlg_raise_control(dm, name):
+    try:
+        model = dm.getByName(name)
+        dm.removeByName(name)
+        dm.insertByName(name, model)
+    except Exception:
+        pass
+
+
+def _apply_import_dialog_theme(dm, title_text=None):
+    form_bg = 0xE6E6E6
+    title_bg = 0x4A4A4A
+    title_fg = 0xF5F5F5
+    label_fg = 0x2A2A2A
+    field_bg = 0xF4F4F4
+    button_bg = 0xD4D4D4
+    title_h = 28
+    try:
+        dm.BackgroundColor = form_bg
+    except Exception:
+        pass
+    try:
+        names = list(dm.getElementNames())
+    except Exception:
+        names = []
+    for name in names:
+        try:
+            model = dm.getByName(name)
+            if model.supportsService("com.sun.star.awt.UnoControlButtonModel"):
+                model.BackgroundColor = button_bg
+                model.TextColor = label_fg
+            elif model.supportsService("com.sun.star.awt.UnoControlFixedTextModel"):
+                model.BackgroundColor = form_bg
+                model.TextColor = label_fg
+            elif model.supportsService("com.sun.star.awt.UnoControlCheckBoxModel"):
+                model.BackgroundColor = form_bg
+                model.TextColor = label_fg
+            elif model.supportsService("com.sun.star.awt.UnoControlEditModel") or model.supportsService("com.sun.star.awt.UnoControlComboBoxModel"):
+                model.BackgroundColor = field_bg
+                model.TextColor = label_fg
+            model.PositionY = int(model.PositionY) + title_h
+        except Exception:
+            pass
+
+    caption = unicode(title_text or getattr(dm, "Title", u"") or u"Импорт XML").strip()
+    bar = dm.createInstance("com.sun.star.awt.UnoControlFixedTextModel")
+    bar.Name = "SoftGrayTitleBar"
+    bar.Label = u"  " + caption
+    bar.PositionX = 0
+    bar.PositionY = 0
+    bar.Width = int(dm.Width)
+    bar.Height = title_h
+    bar.BackgroundColor = title_bg
+    bar.TextColor = title_fg
+    try:
+        bar.Align = 0
+        bar.VerticalAlign = 1
+        bar.Border = 0
+        font = bar.FontDescriptor
+        font.Weight = 150
+        font.Height = 11
+        bar.FontDescriptor = font
+    except Exception:
+        pass
+    dm.insertByName(bar.Name, bar)
+    try:
+        dm.Height = int(dm.Height) + title_h
+        dm.Title = caption
+    except Exception:
+        pass
 
 def _dlg_add_check(dm, name, label, x, y, w, h, state=0):
     chk = dm.createInstance("com.sun.star.awt.UnoControlCheckBoxModel")
@@ -758,10 +1165,11 @@ def _show_import_dialog(doc, default_xml=u"", default_sheet=u""):
     dm.Width = dw
     dm.Title = u"Импорт XML"
     y = m
+    entry_choices = _xml_entry_choices(default_xml)
     hint = (
-        u"Разбор как в сборе книг: SpreadsheetML или иерархический flatten.\n"
+        u"По умолчанию вложенные записи выгружаются на отдельные листы; режим одного листа выравнивает строки по максимуму.\n"
         u"Пустой «Лист» — новый лист; если текущий абсолютно пуст — выгрузка на него.\n"
-        u"«Точки входа» — имена Worksheet / xpath-теги через запятую (пусто = весь документ)."
+        u"«Точки входа» — выберите путь из списка или введите вручную; «Загрузить» читает варианты из XML."
     )
     _dlg_add_fixed(dm, "HintLbl", hint, m, y, dw - m * 2, 42, multiline=True)
     y += 46
@@ -775,14 +1183,36 @@ def _show_import_dialog(doc, default_xml=u"", default_sheet=u""):
     y += 14
     _dlg_add_edit(dm, "SheetEd", m, y, dw - m * 2, 16)
     y += 22
-    _dlg_add_fixed(dm, "EntryLbl", u"Точки входа / листы XML (необязательно):", m, y, dw - m * 2, 12)
+    _dlg_add_fixed(dm, "EntryLbl", u"Точки входа / листы XML (из списка или вручную):", m, y, dw - m * 2, 12)
     y += 14
-    _dlg_add_edit(dm, "EntryEd", m, y, dw - m * 2, 16)
+    entry_btn_w = 70
+    entry_combo_w = dw - m * 2 - entry_btn_w - 6
+    _dlg_add_combo(dm, "EntryCb", m, y, entry_combo_w, 16, entry_choices)
+    _dlg_add_button(
+        dm,
+        "LoadEntriesBtn",
+        u"Загрузить",
+        m + entry_combo_w + 6,
+        y,
+        entry_btn_w,
+        16,
+    )
     y += 22
     _dlg_add_check(
         dm,
         "ConvertChk",
-        u"Текст → число/дата (как MERGE_XML_CONVERT_TO_NUMBERS)",
+        u"Текст → число/дата (если в столбце достаточно распознаваемых значений)",
+        m,
+        y,
+        dw - m * 2,
+        14,
+        state=0,
+    )
+    y += 22
+    _dlg_add_check(
+        dm,
+        "FlattenChk",
+        u"Развернуть вложенные таблицы на один лист",
         m,
         y,
         dw - m * 2,
@@ -794,6 +1224,7 @@ def _show_import_dialog(doc, default_xml=u"", default_sheet=u""):
     dm.Height = dh
     _dlg_add_button(dm, "OkButton", u"OK", m, dh - m - btn_h, 80, btn_h, push=1)
     _dlg_add_button(dm, "CancelButton", u"Отмена", m + 88, dh - m - btn_h, 80, btn_h, push=2)
+    _apply_import_dialog_theme(dm, dm.Title)
     dlg = sm.createInstanceWithContext("com.sun.star.awt.UnoControlDialog", ctx)
     dlg.setModel(dm)
     try:
@@ -815,6 +1246,10 @@ def _show_import_dialog(doc, default_xml=u"", default_sheet=u""):
         dlg.getControl("ConvertChk").setState(0)
     except Exception:
         pass
+    try:
+        dlg.getControl("FlattenChk").setState(0)
+    except Exception:
+        pass
 
     # Browse listener
     try:
@@ -832,13 +1267,23 @@ def _show_import_dialog(doc, default_xml=u"", default_sheet=u""):
                 if picked:
                     try:
                         dlg.getControl("PathEd").setText(picked)
+                        dlg.getControl("EntryCb").setText(u"")
                     except Exception:
                         pass
+                    _refresh_entry_choices(dlg)
+
+            def disposing(self, ev):
+                pass
+
+        class _LoadEntriesListener(unohelper.Base, XActionListener):
+            def actionPerformed(self, ev):
+                _refresh_entry_choices(dlg)
 
             def disposing(self, ev):
                 pass
 
         dlg.getControl("BrowseBtn").addActionListener(_BrowseListener())
+        dlg.getControl("LoadEntriesBtn").addActionListener(_LoadEntriesListener())
     except Exception as err:
         _log(u"browse listener: %s" % err)
 
@@ -852,6 +1297,7 @@ def _show_import_dialog(doc, default_xml=u"", default_sheet=u""):
     sheet = u""
     entries = u""
     convert_to_numbers = False
+    flatten_nested = False
     try:
         path = unicode(dlg.getControl("PathEd").getText() or u"").strip()
     except Exception:
@@ -861,13 +1307,17 @@ def _show_import_dialog(doc, default_xml=u"", default_sheet=u""):
     except Exception:
         pass
     try:
-        entries = unicode(dlg.getControl("EntryEd").getText() or u"").strip()
+        entries = unicode(dlg.getControl("EntryCb").getText() or u"").strip()
     except Exception:
         pass
     try:
         convert_to_numbers = bool(int(dlg.getControl("ConvertChk").getState()) == 1)
     except Exception:
         convert_to_numbers = False
+    try:
+        flatten_nested = bool(int(dlg.getControl("FlattenChk").getState()) == 1)
+    except Exception:
+        flatten_nested = False
     try:
         dlg.dispose()
     except Exception:
@@ -886,6 +1336,7 @@ def _show_import_dialog(doc, default_xml=u"", default_sheet=u""):
         "sheet": sheet,
         "sheet_specs": specs,
         "convert_to_numbers": convert_to_numbers,
+        "flatten_nested": flatten_nested,
     }
 
 
@@ -1055,7 +1506,7 @@ def _uno_date(d):
 
 
 def _convert_numbers_dates(sheet, end_col, end_row, header_row=0, enabled=False):
-    """Как MERGE_XML_CONVERT_TO_NUMBERS: текст → число/дата при ≥3 удачных в столбце."""
+    """Текст → число/дата при трёх и более распознанных значениях в столбце."""
     if not enabled:
         return
     if end_row <= header_row or end_col < 0:
@@ -1111,7 +1562,7 @@ def _convert_numbers_dates(sheet, end_col, end_row, header_row=0, enabled=False)
 
 
 def _apply_default_formatting(doc, sheet, end_col, end_row, header_row=0):
-    """Оформление как apply_result_sheet_formatting (встроенные шаги без постобработки)."""
+    """Оформить таблицу результата: шрифт, заголовок, автоширина, фильтр."""
     if sheet is None or end_col < 0 or end_row < header_row:
         return
     # шрифт данных
@@ -1189,7 +1640,7 @@ def _safe_db_name(sheet):
 
 
 def _apply_smart_table(doc, sheet, data_range):
-    """DatabaseRange + AutoFilter + TableStyleLight1 (как в основном макросе)."""
+    """DatabaseRange + AutoFilter + TableStyleLight1."""
     if doc is None or sheet is None or data_range is None:
         return False
     addr = data_range.getRangeAddress()
@@ -1238,21 +1689,21 @@ def _apply_smart_table(doc, sheet, data_range):
 
 
 def _default_sample_xml_near_doc(doc):
-    """Рядом с .ods / в standalone — sample_employees.xml."""
+    """Найти пример XML рядом с документом или скриптом."""
     try:
         import uno
         url = unicode(doc.getURL() or u"")
         if url:
             path = uno.fileUrlToSystemPath(url)
             folder = os.path.dirname(path)
-            cand = os.path.join(folder, "sample_employees.xml")
+            cand = os.path.join(folder, "sample_customers.xml")
             if os.path.isfile(cand):
                 return cand
     except Exception:
         pass
     here = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else u""
     if here:
-        cand = os.path.join(here, "sample_employees.xml")
+        cand = os.path.join(here, "sample_customers.xml")
         if os.path.isfile(cand):
             return cand
     return u""
@@ -1281,7 +1732,11 @@ def import_xml(*args):
     if not is_xml_source_path(path):
         _log(u"предупреждение: расширение не .xml — пробуем разобрать")
     _log(u"=== импорт: %s ===" % path)
-    sheets_data = xml_source_read_sheets(path, sheet_specs=params.get("sheet_specs"))
+    sheets_data = xml_source_read_sheets(
+        path,
+        sheet_specs=params.get("sheet_specs"),
+        flatten_nested=params.get("flatten_nested", False),
+    )
     if not sheets_data:
         _msgbox(doc, u"Не удалось разобрать XML или нет табличных данных:\n%s" % path)
         return

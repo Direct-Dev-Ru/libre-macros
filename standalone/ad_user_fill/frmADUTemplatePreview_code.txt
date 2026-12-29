@@ -1,0 +1,68 @@
+Option Explicit
+
+Private WithEvents mCloseButton As MSForms.CommandButton
+Private mPreviewBox As MSForms.TextBox
+
+Private Sub UserForm_Initialize()
+    Me.Caption = "Просмотр шаблона ролей — v" & ADU_VERSION
+    Me.Width = 760
+    Me.Height = 560
+    Me.StartUpPosition = 1
+    Me.Font.Name = "PT Sans"
+    Me.Font.Size = 10
+    Me.BorderStyle = 1
+
+    Set mPreviewBox = Me.Controls.Add("Forms.TextBox.1", "txtPreview", True)
+    With mPreviewBox
+        .Left = 12
+        .Top = 12
+        .Width = 720
+        .Height = 456
+        .MultiLine = True
+        .WordWrap = True
+        .ScrollBars = 2
+        .EnterKeyBehavior = True
+        .Locked = True
+        .Font.Name = "PT Sans"
+        .Font.Size = 10
+    End With
+
+    With Me.Controls.Add("Forms.Label.1", "lblPreviewHint", True)
+        .Caption = "Состав выбранного шаблона ролей и описание полей"
+        .Left = 12
+        .Top = 476
+        .Width = 600
+        .Height = 20
+        .Font.Name = "PT Sans"
+        .Font.Size = 9
+    End With
+
+    Set mCloseButton = Me.Controls.Add("Forms.CommandButton.1", "cmdClose", True)
+    With mCloseButton
+        .Caption = "Закрыть"
+        .Left = 622
+        .Top = 472
+        .Width = 110
+        .Height = 30
+        .Font.Name = "PT Sans"
+        .Font.Size = 10
+        .Cancel = True
+    End With
+End Sub
+
+Private Sub UserForm_Activate()
+    mPreviewBox.SetFocus
+    mPreviewBox.SelStart = 0
+    mPreviewBox.SelLength = 0
+End Sub
+
+Private Sub mCloseButton_Click()
+    Me.Hide
+End Sub
+
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+    If CloseMode = vbFormControlMenu Then
+        Cancel = True
+        Me.Hide
+    End If
+End Sub

@@ -10,6 +10,7 @@ out: macro-lib-with-test.zip
 # Макросы и pythonpath-библиотеки
 macro-lib
 installer
+presentation
 
 # Шаблоны и материалы ручной проверки — вкладываются в macro-lib/test
 test -> macro-lib/test

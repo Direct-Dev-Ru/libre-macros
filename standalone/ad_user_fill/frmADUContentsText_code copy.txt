@@ -1,0 +1,68 @@
+Option Explicit
+
+Private WithEvents mCloseButton As MSForms.CommandButton
+Private mContentsBox As MSForms.TextBox
+
+Private Sub UserForm_Initialize()
+    Me.Caption = "Сгенерированный текст для поля РК СЭД Содержимое заявки — v" & ADU_VERSION
+    Me.Width = 650
+    Me.Height = 360
+    Me.StartUpPosition = 1
+    Me.Font.Name = "PT Sans"
+    Me.Font.Size = 10
+    Me.BorderStyle = 1
+
+    Set mContentsBox = Me.Controls.Add("Forms.TextBox.1", "txtContents", True)
+    With mContentsBox
+        .Left = 12
+        .Top = 12
+        .Width = 610
+        .Height = 252
+        .MultiLine = True
+        .WordWrap = True
+        .ScrollBars = 2
+        .EnterKeyBehavior = True
+        .Locked = True
+        .Font.Name = "PT Sans"
+        .Font.Size = 10
+    End With
+
+    With Me.Controls.Add("Forms.Label.1", "lblCopyHint", True)
+        .Caption = "Скопируйте выделенное содержимое нажатием клавиш Ctrl+C"
+        .Left = 12
+        .Top = 272
+        .Width = 610
+        .Height = 20
+        .Font.Name = "PT Sans"
+        .Font.Size = 10
+    End With
+
+    Set mCloseButton = Me.Controls.Add("Forms.CommandButton.1", "cmdClose", True)
+    With mCloseButton
+        .Caption = "Закрыть"
+        .Left = 512
+        .Top = 300
+        .Width = 110
+        .Height = 30
+        .Font.Name = "PT Sans"
+        .Font.Size = 10
+        .Cancel = True
+    End With
+End Sub
+
+Private Sub UserForm_Activate()
+    mContentsBox.SetFocus
+    mContentsBox.SelStart = 0
+    mContentsBox.SelLength = Len(mContentsBox.Text)
+End Sub
+
+Private Sub mCloseButton_Click()
+    Me.Hide
+End Sub
+
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+    If CloseMode = vbFormControlMenu Then
+        Cancel = True
+        Me.Hide
+    End If
+End Sub

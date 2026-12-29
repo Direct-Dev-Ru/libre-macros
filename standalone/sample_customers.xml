@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Store exportId="EXP-2026-12" createdAt="2026-12-08T10:30:00">
+  <Title>Покупатели и заказы</Title>
+  <Currency>RUB</Currency>
+  <Region>Омская область</Region>
+  <Customers>
+    <Customer id="C-1001" status="active">
+      <Name>Анна Смирнова</Name>
+      <Email>anna@example.test</Email>
+      <Addresses>
+        <Address type="home">
+          <City>Омск</City>
+          <Street>улица Ленина, 10</Street>
+          <PostalCode>644000</PostalCode>
+        </Address>
+        <Address type="work">
+          <City>Омск</City>
+          <Street>проспект Мира, 25</Street>
+          <PostalCode>644050</PostalCode>
+        </Address>
+      </Addresses>
+      <Orders>
+        <Order id="O-5001" status="paid">
+          <Date>2026-12-01</Date>
+          <Total>2450.50</Total>
+          <Items>
+            <Item sku="SKU-101">
+              <Product>Чайник</Product>
+              <Quantity>1</Quantity>
+              <Price>1990.50</Price>
+            </Item>
+            <Item sku="SKU-102">
+              <Product>Кружка</Product>
+              <Quantity>2</Quantity>
+              <Price>230.00</Price>
+            </Item>
+          </Items>
+        </Order>
+        <Order id="O-5002" status="processing">
+          <Date>2026-12-05</Date>
+          <Total>890.00</Total>
+          <Items>
+            <Item sku="SKU-103">
+              <Product>Фильтр</Product>
+              <Quantity>1</Quantity>
+              <Price>890.00</Price>
+            </Item>
+          </Items>
+        </Order>
+      </Orders>
+    </Customer>
+    <Customer id="C-1002" status="active">
+      <Name>Иван Петров</Name>
+      <Email>ivan@example.test</Email>
+      <Addresses>
+        <Address type="home">
+          <City>Тара</City>
+          <Street>улица Советская, 7</Street>
+          <PostalCode>646530</PostalCode>
+        </Address>
+        <Address type="delivery">
+          <City>Омск</City>
+          <Street>улица Гагарина, 3</Street>
+          <PostalCode>644010</PostalCode>
+        </Address>
+      </Addresses>
+      <Orders>
+        <Order id="O-5010" status="paid">
+          <Date>2026-12-03</Date>
+          <Total>1200.00</Total>
+          <Items>
+            <Item sku="SKU-201">
+              <Product>Книга</Product>
+              <Quantity>1</Quantity>
+              <Price>1200.00</Price>
+            </Item>
+          </Items>
+        </Order>
+        <Order id="O-5011" status="shipped">
+          <Date>2026-12-07</Date>
+          <Total>3499.90</Total>
+          <Items>
+            <Item sku="SKU-202">
+              <Product>Лампа</Product>
+              <Quantity>1</Quantity>
+              <Price>2499.90</Price>
+            </Item>
+            <Item sku="SKU-203">
+              <Product>Лампочка</Product>
+              <Quantity>2</Quantity>
+              <Price>500.00</Price>
+            </Item>
+          </Items>
+        </Order>
+      </Orders>
+    </Customer>
+  </Customers>
+</Store>

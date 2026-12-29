@@ -16,6 +16,6 @@ Python-макросы для **LibreOffice Calc** и **AlterOffice**: сбор �
 ./macro-lib/install.sh
 ```
 
-Документация: [docs/00_INDEX.md](docs/00_INDEX.md) · установка: [docs/01_QUICKSTART.md](docs/01_QUICKSTART.md)
+Документация: [docs/00_INDEX.md](docs/00_INDEX.md) · установка: [docs/01_QUICKSTART.md](docs/01_QUICKSTART.md) · [сертификаты и подпись макросов для AlterOffice](sign-macros/README.md)
 
 Версия макросов: `macro-lib/version.txt` (сейчас **3.10.696**).
