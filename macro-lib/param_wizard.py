@@ -8,7 +8,7 @@ from __future__ import print_function, unicode_literals
 Назначение: диалог выбора параметра, подсказки, выпадающие списки и запись значений
 на лист параметров. Точка входа: set_merge_param().
 """
-MACRO_VERSION = "3.10.802"
+MACRO_VERSION = "3.10.803"
 import ast
 import glob
 import json
@@ -10008,6 +10008,15 @@ def _block_field_to_text(block, field_id, fn_key=None):
             return join_sep_list_respecting_quotes(parts, sep=u';', keep_quotes=True)
         except Exception:
             return u'; '.join(parts)
+    if unicode(fn_key or u'').casefold() in (
+        u'замена_значений'.casefold(),
+        u'replace_values'.casefold(),
+    ):
+        if field_id == 'output_policy':
+            raw = unicode(block.get('output_policy') or u'replace').strip().casefold()
+            if raw not in (u'replace', u'new'):
+                raw = u'replace'
+            return _pw_cfg.NORMALIZE_OUTPUT_LABEL.get(raw, u'На месте')
     if field_id == 'ops':
         val = block.get('ops')
         if val is None or val == u'' or val == []:
@@ -10880,6 +10889,14 @@ def _text_to_block_field(field_id, text, field_type=None, fn_key=None):
             t = unicode(text or u'').strip().casefold()
             code = _pw_cfg.SPLIT_NON_TEXT_CODE.get(t, t)
             return code if code in (u'skip', u'empty', u'text', u'fail') else u'skip'
+    if unicode(fn_key or u'').casefold() in (
+        u'замена_значений'.casefold(),
+        u'replace_values'.casefold(),
+    ):
+        if field_id == 'output_policy':
+            t = unicode(text or u'').strip().casefold()
+            code = _pw_cfg.NORMALIZE_OUTPUT_CODE.get(t, t)
+            return code if code in (u'replace', u'new') else u'replace'
     if _is_atext_letters_wizard_fn(fn_key):
         if field_id == u'format':
             t = unicode(text or u'').strip().casefold()
@@ -12289,6 +12306,36 @@ def _show_sheet_block_form_dialog(parent_dialog, fn_key, initial_text, doc=None,
                         pass
                 _wp_refresh_lambda_pick_combo(pick_ctl, saved_lambdas_state[0], u'')
 
+    def _output_policy_code_from_ui():
+        ctl = combos.get(u'output_policy')
+        if ctl is None:
+            return u'replace'
+        try:
+            raw = _combo_control_text(ctl)
+        except Exception:
+            raw = u''
+        t = unicode(raw or u'').strip().casefold()
+        code = _pw_cfg.NORMALIZE_OUTPUT_CODE.get(t, t)
+        if code in _pw_cfg.NORMALIZE_OUTPUT_LABEL:
+            return code
+        return u'replace'
+
+    def _sync_output_policy_ui():
+        if unicode(fn_key or u'').casefold() not in (
+            u'замена_значений'.casefold(),
+            u'replace_values'.casefold(),
+        ):
+            return
+        on = _output_policy_code_from_ui() == u'new'
+        ed = edits.get(u'new_column')
+        lbl = None
+        try:
+            lbl = dlg.getControl(u'new_columnLbl')
+        except Exception:
+            lbl = None
+        _set_form_ctl_enabled(ed, on)
+        _set_form_ctl_enabled(lbl, on)
+
     def _sync_manual_var_remember_ui():
         if unicode(fn_key or u'').casefold() not in (
             u'ручной_ввод_в_карту_переменных'.casefold(),
@@ -13256,6 +13303,7 @@ def _show_sheet_block_form_dialog(parent_dialog, fn_key, initial_text, doc=None,
                 _refresh_saved_lambda_combos({})
             _sync_match_expr_lambda_ui()
             _sync_replace_mode_ui()
+            _sync_output_policy_ui()
             _sync_manual_var_remember_ui()
             _sync_add_column_type_ui()
             _sync_create_sheet_name_ui()
@@ -13361,6 +13409,7 @@ def _show_sheet_block_form_dialog(parent_dialog, fn_key, initial_text, doc=None,
             _refresh_saved_lambda_combos(expr_map)
         _sync_match_expr_lambda_ui()
         _sync_replace_mode_ui()
+        _sync_output_policy_ui()
         _sync_manual_var_remember_ui()
         _sync_add_column_type_ui()
         _sync_create_sheet_name_ui()
@@ -13460,6 +13509,12 @@ def _show_sheet_block_form_dialog(parent_dialog, fn_key, initial_text, doc=None,
             else:
                 b[u'replace_mode'] = u'manual'
                 b.pop(u'replace_expr', None)
+            op_code = _output_policy_code_from_ui()
+            if op_code == u'new':
+                b[u'output_policy'] = u'new'
+            else:
+                b[u'output_policy'] = u'replace'
+                b.pop(u'new_column', None)
         if unicode(fn_key or u'').casefold() in (
             u'ручной_ввод_в_карту_переменных'.casefold(),
             u'ручной_ввод'.casefold(),
@@ -13910,6 +13965,10 @@ def _show_sheet_block_form_dialog(parent_dialog, fn_key, initial_text, doc=None,
                     return
                 if src is combos.get(u'replace_mode') or src_name == u'replace_modeCb':
                     _sync_replace_mode_ui()
+                    self._sync_params_to_block()
+                    return
+                if src is combos.get(u'output_policy') or src_name == u'output_policyCb':
+                    _sync_output_policy_ui()
                     self._sync_params_to_block()
                     return
                 if src is combos.get(u'data_type') or src_name == u'data_typeCb':

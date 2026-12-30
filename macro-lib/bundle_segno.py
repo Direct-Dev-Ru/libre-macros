@@ -9,7 +9,7 @@
 
 from __future__ import annotations
 
-MACRO_VERSION = "3.10.802"
+MACRO_VERSION = "3.10.803"
 import sys
 from pathlib import Path
 

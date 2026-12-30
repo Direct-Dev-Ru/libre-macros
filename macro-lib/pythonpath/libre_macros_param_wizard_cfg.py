@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Константы и состояние param_wizard (AlterOffice 2026)."""
 from __future__ import print_function, unicode_literals
-MACRO_VERSION = "3.10.802"
+MACRO_VERSION = "3.10.803"
 import re
 
 try:
@@ -2473,6 +2473,13 @@ _GRID_WIDTH_CHOICES = (
     u"35",
 )
 
+NORMALIZE_OUTPUT_CHOICES = (
+    (u"replace", u"На месте"),
+    (u"new", u"Новый столбец"),
+)
+NORMALIZE_OUTPUT_LABEL = {code: label for code, label in NORMALIZE_OUTPUT_CHOICES}
+NORMALIZE_OUTPUT_CODE = {label.casefold(): code for code, label in NORMALIZE_OUTPUT_CHOICES}
+
 _SHEET_BLOCK_FORM_SCHEMAS = {
     u"удаление_верхних_строк": {
         "title": u"Удаление верхних строк",
@@ -4161,9 +4168,10 @@ _SHEET_BLOCK_FORM_SCHEMAS = {
         "hint": (
             u"Подстроки в текстовых столбцах. find через «;»/«,»; replace — вручную или лямбда (кортеж).\n"
             u"Replace короче find → частичная замена + warning. '…' не дробится; * и _ПУСТО_.\n"
-            u"<<Переменные.имя>> в find/replace/лямбдах (в '…' — литерал). Фильтр строк / match_pick — лямбды."
+            u"<<Переменные.имя>> в find/replace/лямбдах (в '…' — литерал). Фильтр строк / match_pick — лямбды.\n"
+            u"Вывод результата: На месте | Новый столбец (имя — «Имя столбца», иначе Столбец_n; формат с исходника)."
         ),
-        "hint_lines": 3,
+        "hint_lines": 4,
         "fields": (
             {
                 "id": "columns",
@@ -4248,6 +4256,27 @@ _SHEET_BLOCK_FORM_SCHEMAS = {
                     u"Только при отборе «Лямбда». lambda rows: … плюс idx (0-based), "
                     u"n, i (1-based), text ячейки. Пример: lambda rows: idx == 0"
                 ),
+            },
+            {
+                "id": "output_policy",
+                "label": u"Вывод результата",
+                "type": "combo",
+                "choices": tuple(label for _c, label in NORMALIZE_OUTPUT_CHOICES),
+                "default": u"На месте",
+                "row_group": u"out_line",
+                "row_group_slot": 0,
+                "row_group_frac": 0.38,
+            },
+            {
+                "id": "new_column",
+                "label": u"Имя столбца",
+                "default": u"",
+                "hint": (
+                    u"Только при «Новый столбец»: имя нового столбца справа; "
+                    u"пусто — Столбец_n (первый свободный по заголовкам)."
+                ),
+                "row_group": u"out_line",
+                "row_group_slot": 1,
             },
         ),
     },
@@ -5398,12 +5427,6 @@ NORMALIZE_ON_ERROR_CHOICES = (
 )
 NORMALIZE_ON_ERROR_LABEL = {code: label for code, label in NORMALIZE_ON_ERROR_CHOICES}
 NORMALIZE_ON_ERROR_CODE = {label.casefold(): code for code, label in NORMALIZE_ON_ERROR_CHOICES}
-NORMALIZE_OUTPUT_CHOICES = (
-    (u"replace", u"На месте"),
-    (u"new", u"Новый столбец"),
-)
-NORMALIZE_OUTPUT_LABEL = {code: label for code, label in NORMALIZE_OUTPUT_CHOICES}
-NORMALIZE_OUTPUT_CODE = {label.casefold(): code for code, label in NORMALIZE_OUTPUT_CHOICES}
 NORMALIZE_ROW_FILTER_CHOICES = (
     (u"all", u"все"),
     (u"non_empty", u"непустые"),

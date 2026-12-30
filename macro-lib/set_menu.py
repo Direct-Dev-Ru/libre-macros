@@ -7,7 +7,7 @@
 
 Точка входа: set_menu()
 """
-MACRO_VERSION = "3.10.802"
+MACRO_VERSION = "3.10.803"
 import os
 import sys
 import tempfile

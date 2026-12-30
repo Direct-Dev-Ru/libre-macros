@@ -8,7 +8,7 @@ from __future__ import print_function
 Сводные таблицы:          libre_macros_pivot_lib (re-export lm_pp_pivot_*, lm_pp_range_pivot_table)
 
 """
-MACRO_VERSION = "3.10.802"
+MACRO_VERSION = "3.10.803"
 # Подробные логи исполнения постобработки (раскраска, границы и т.д.).
 LIBRE_MACROS_DEBUG = False
 import json
@@ -22518,6 +22518,9 @@ def lm_pp_range_replace_values(doc, sheet, data_range, header_row_range, *extra_
     - row_filter: lambda rows: … (sugar rows("Col") / rows("Col")[-1]);
     - match_pick: all|first|last|odd|even|lambda (+ match_expr); odd/even — 1-based
       среди совпавших строк столбца. Внутри выбранной ячейки — все вхождения find.
+    - output_policy: replace (по умолчанию) | new — результат в новый столбец справа
+      (имя — new_column, иначе «Столбец_n»; формат/ширина копируются с исходного;
+      исходные столбцы не меняются).
     Чтение: 1–2 getDataArray на прямоугольник; запись: один setDataArray.
     """
     sc, sr, ec, er = _lm_pp_range_address(data_range)
@@ -22569,6 +22572,10 @@ def lm_pp_range_replace_values(doc, sheet, data_range, header_row_range, *extra_
         or block.get("сжать_пробелы")
         or block.get("trim_spaces")
     )
+    output_policy = str(block.get("output_policy") or "replace").strip().casefold()
+    if output_policy not in ("replace", "new"):
+        output_policy = "replace"
+    new_column_base = str(block.get("new_column") or "").strip()
 
     prepared = lm_pp_replace_values_prepare_filters(block)
     if prepared.get("error"):
@@ -22743,6 +22750,27 @@ def lm_pp_range_replace_values(doc, sheet, data_range, header_row_range, *extra_
         if _lm_pp_replace_values_is_empty_token(repl_norm[ri]):
             repl_norm[ri] = LM_PP_REPLACE_EMPTY
 
+    used_titles = list(titles_resolve)
+    new_col_names = []
+
+    def _next_new_column_title():
+        if new_column_base != "":
+            if len(new_col_names) == 0:
+                return new_column_base
+            return "%s_%d" % (new_column_base, len(new_col_names) + 1)
+        n = 1
+        while True:
+            cand = "Столбец_%d" % n
+            ckey = lm_identity_key(cand)
+            hit = False
+            for t in used_titles:
+                if lm_identity_key(t) == ckey:
+                    hit = True
+                    break
+            if not hit:
+                return cand
+            n += 1
+
     stats = lm_pp_replace_values_apply_matrix(
         matrix,
         titles,
@@ -22763,7 +22791,51 @@ def lm_pp_range_replace_values(doc, sheet, data_range, header_row_range, *extra_
     skipped_cols = int(stats.get("skipped_cols") or 0)
     total_cols = int(stats.get("total_cols") or len(cols))
 
-    if changed_cells > 0 and write_rng is not None:
+    new_cols_count = 0
+    if output_policy == "new":
+        ni = 0
+        while ni < len(cols):
+            col = cols[ni]
+            write_col = int(ec) + 1 + ni
+            title = _next_new_column_title()
+            new_col_names.append(title)
+            used_titles.append(title)
+            out_col = []
+            ri = 0
+            while ri < len(matrix):
+                row = matrix[ri]
+                ci = col - int(sc)
+                out_col.append(row[ci] if 0 <= ci < len(row) else None)
+                ri += 1
+            try:
+                sheet.getCellByPosition(write_col, int(h_sr)).String = title
+            except Exception:
+                pass
+            try:
+                sheet.getColumns().getByIndex(write_col).Width = sheet.getColumns().getByIndex(col).Width
+            except Exception:
+                pass
+            try:
+                _lm_pp_clone_concat_column_formats(
+                    sheet, col, write_col, int(h_sr), int(sr), int(er)
+                )
+            except Exception:
+                pass
+            try:
+                rng = sheet.getCellRangeByPosition(write_col, int(sr), write_col, int(er))
+                rng.setDataArray(tuple(out_col))
+                new_cols_count += 1
+            except Exception as err:
+                _lm_log_postprocess(
+                    doc,
+                    sheet_name,
+                    "диапазон",
+                    "замена_значений",
+                    "ошибка",
+                    "col=%s setDataArray: %s" % (write_col + 1, err),
+                )
+            ni += 1
+    elif changed_cells > 0 and write_rng is not None:
         out_arr = []
         ri = 0
         while ri < len(matrix):
@@ -22788,6 +22860,8 @@ def lm_pp_range_replace_values(doc, sheet, data_range, header_row_range, *extra_
         changed_cols,
         changed_cells,
     )
+    if output_policy == "new":
+        note = "%s, новых_столбцов: %d" % (note, new_cols_count)
     pick = prepared.get("match_pick") or "all"
     if pick != "all":
         note = "%s, отбор: %s" % (note, pick)

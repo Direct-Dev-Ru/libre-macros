@@ -1,5 +1,5 @@
 from __future__ import print_function
-MACRO_VERSION = "3.10.802"
+MACRO_VERSION = "3.10.803"
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
